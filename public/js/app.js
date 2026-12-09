@@ -209,6 +209,7 @@
 
   function toggle() {
     panel.classList.toggle('open');
+    document.body.classList.toggle('chat-open', panel.classList.contains('open'));
     if (!panel.classList.contains('open')) return;
     const ping = $('#chat-bubble-btn .ping');
     if (ping) ping.style.display = 'none';

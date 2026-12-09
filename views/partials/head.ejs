@@ -15,9 +15,22 @@
 
 <div class="topnav">
   <a href="/" class="topnav-logo"><span class="dot"></span>TokoAI</a>
-  <nav class="topnav-tabs">
-    <% [['dashboard','/','Dashboard'],['katalog','/produk','Katalog Produk'],['pesanan','/pesanan','Pesanan'],['analitik','/analitik','Analitik AI'],['pengaturan','/pengaturan','Pengaturan']].forEach(function (t) { %>
-      <a class="topnav-tab <%= section === t[0] ? 'active' : '' %>" href="<%= t[1] %>"><%= t[2] %></a>
+  <nav class="topnav-tabs" aria-label="Menu utama">
+    <%
+      var ikon = {
+        dashboard: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+        katalog: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+        pesanan: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+        analitik: '<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/><path d="m19 4 .9 1.9L22 7l-2.1.9L19 10l-.9-2.1L16 7l2.1-1.1z"/>',
+        pengaturan: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'
+      };
+    %>
+    <% [['dashboard','/','Dashboard','Beranda'],['katalog','/produk','Katalog Produk','Produk'],['pesanan','/pesanan','Pesanan','Pesanan'],['analitik','/analitik','Analitik AI','Analitik'],['pengaturan','/pengaturan','Pengaturan','Atur']].forEach(function (t) { %>
+      <a class="topnav-tab <%= section === t[0] ? 'active' : '' %>" href="<%= t[1] %>" <%= section === t[0] ? 'aria-current=page' : '' %>>
+        <svg class="tab-ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><%- ikon[t[0]] %></svg>
+        <span class="tab-full"><%= t[2] %></span><span class="tab-short"><%= t[3] %></span>
+        <% if (t[0] === 'pesanan' && nav.baru) { %><span class="tab-dot" aria-label="<%= nav.baru %> pesanan baru"></span><% } %>
+      </a>
     <% }) %>
   </nav>
   <div class="topnav-right">

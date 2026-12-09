@@ -540,3 +540,96 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* =====================================================================
+   NAVIGASI: ikon & label pendek hanya dipakai di HP
+   ===================================================================== */
+.tab-ico, .tab-short, .tab-dot { display: none; }
+body { height: 100dvh; }
+
+/* =====================================================================
+   TAMPILAN HP (≤ 820px)
+   Menu utama pindah ke bar bawah, sub-menu jadi deretan tombol geser,
+   tabel jadi kartu, modal & chat muncul dari bawah layar.
+   ===================================================================== */
+@media (max-width: 820px) {
+  .topnav { height: 52px; padding: 0 14px; position: relative; z-index: 60; }
+  .topnav-logo { margin-right: auto; font-size: 18px; }
+  .topnav-user { display: none; }
+
+  /* Bar navigasi bawah */
+  .topnav-tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 140;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; flex: none;
+    background: var(--white); border-top: 1px solid var(--border);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    overflow: visible; box-shadow: 0 -4px 16px rgba(74,37,69,0.07);
+  }
+  .topnav-tab {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px 2px; border-radius: 10px; min-height: 48px; justify-content: center;
+    color: var(--text-muted); font-size: 11px; font-weight: 600;
+  }
+  .topnav-tab:hover { background: none; color: var(--text); }
+  .topnav-tab.active { background: var(--marigold-pale); color: var(--plum); font-weight: 700; }
+  .tab-ico { display: block; }
+  .tab-full { display: none; }
+  .tab-short { display: inline; }
+  .tab-dot { display: block; position: absolute; top: 6px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--coral); border: 2px solid var(--white); }
+
+  /* Sub-menu: sidebar jadi deretan tombol yang bisa digeser */
+  .app-body { flex-direction: column; padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .sidebar { display: block; width: 100%; flex-shrink: 0; overflow: visible; border-right: none; border-bottom: 1px solid var(--border); }
+  .sidebar-store, .nav-section-label { display: none; }
+  .sidebar .nav-section { display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px; scrollbar-width: none; }
+  .sidebar .nav-section::-webkit-scrollbar { display: none; }
+  .nav-item {
+    flex-shrink: 0; white-space: nowrap; padding: 8px 14px; min-height: 36px;
+    border: 1px solid var(--border-mid); border-radius: 999px; background: var(--white);
+  }
+  .nav-item.active { background: var(--plum); border-color: var(--plum); color: #fff; }
+  .nav-item .nav-badge { margin-left: 4px; }
+
+  /* Judul halaman & tombol */
+  .content-header { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 14px; }
+  .content-header h2 { font-size: 20px; }
+  .header-actions { flex-wrap: wrap; }
+  .header-actions > .btn, .header-actions > a.btn { flex: 1; justify-content: center; }
+  .search-box { width: 100%; flex-basis: 100%; }
+  .content-scroll { padding: 16px 14px 96px; }
+
+  .status-tabs { overflow-x: auto; scrollbar-width: none; }
+  .status-tab { flex-shrink: 0; white-space: nowrap; }
+  .category-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cat-chip { flex-shrink: 0; }
+  .product-grid { gap: 10px; }
+  .product-img { height: 92px; }
+  .product-body { padding: 10px 12px 12px; }
+  .panel, .settings-card { padding: 16px 14px; }
+  .form-grid-2 { grid-template-columns: 1fr; gap: 0; }
+  .form-row input, .form-row select, .form-row textarea { font-size: 16px; } /* mencegah zoom otomatis di iPhone */
+
+  /* Tabel jadi kartu */
+  table.responsive thead { display: none; }
+  table.responsive, table.responsive tbody { display: block; }
+  table.responsive tr { display: block; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  table.responsive tr:last-child { border-bottom: none; }
+  table.responsive td { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 4px 0; border: none; text-align: right; }
+  table.responsive td::before { content: attr(data-label); font-family: 'Plus Jakarta Sans', sans-serif; color: var(--text-muted); font-size: 12px; font-weight: 600; text-align: left; flex-shrink: 0; }
+  table.responsive td.row-head { font-size: 14px; font-weight: 700; padding-bottom: 6px; text-align: left; }
+  table.responsive td.row-head::before { display: none; }
+  table.responsive .status-form { justify-content: flex-end; }
+
+  /* Modal muncul dari bawah */
+  .modal-overlay { align-items: flex-end; z-index: 170; } /* di atas bar bawah & tombol chat */
+  .modal-box { width: 100%; max-width: 100%; max-height: 92dvh; border-radius: 18px 18px 0 0; }
+  .modal-foot { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+
+  /* Chat & notifikasi di atas bar bawah */
+  .chat-bubble { width: 52px; height: 52px; right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); font-size: 22px; }
+  .chat-panel { left: 8px; right: 8px; width: auto; height: min(72dvh, 560px); bottom: calc(70px + env(safe-area-inset-bottom)); }
+  body.chat-open .chat-bubble { display: none; } /* panel chat sudah punya tombol tutup */
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); max-width: calc(100% - 32px); text-align: center; }
+
+  .home { padding: 18px 14px 96px; }
+}

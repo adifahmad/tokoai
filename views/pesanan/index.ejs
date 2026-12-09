@@ -18,18 +18,18 @@
     <div class="empty-state"><strong>Belum ada pesanan<%= status ? ' berstatus ' + STATUS_LABEL[status].toLowerCase() : '' %></strong>Pesanan yang dibuat akan otomatis mengurangi stok produk.</div>
   <% } else { %>
   <div class="panel" style="padding:0;overflow-x:auto">
-    <table class="data-table">
+    <table class="data-table responsive">
       <thead><tr><th>Order ID</th><th>Pelanggan</th><th>Produk</th><th>Total</th><th>Status</th><th>Tanggal</th><th>Aksi</th></tr></thead>
       <tbody>
         <% pesanan.forEach(function (o) { var lanjut = TRANSISI[o.status]; %>
           <tr>
-            <td class="mono" style="font-weight:600">#<%= o.kode %></td>
-            <td><%= o.nama_pelanggan %><% if (o.kontak) { %><div class="hint"><%= o.kontak %></div><% } %></td>
-            <td><%= o.produk %></td>
-            <td class="mono"><%= fmt.rupiah(o.total) %></td>
-            <td><span class="status-pill status-<%= o.status %>"><%= STATUS_LABEL[o.status] %></span></td>
-            <td class="muted"><%= fmt.tanggal(o.created_at) %></td>
-            <td>
+            <td class="mono row-head" data-label="" style="font-weight:600">#<%= o.kode %></td>
+            <td data-label="Pelanggan"><%= o.nama_pelanggan %><% if (o.kontak) { %><div class="hint"><%= o.kontak %></div><% } %></td>
+            <td data-label="Produk"><%= o.produk %></td>
+            <td class="mono" data-label="Total"><%= fmt.rupiah(o.total) %></td>
+            <td data-label="Status"><span class="status-pill status-<%= o.status %>"><%= STATUS_LABEL[o.status] %></span></td>
+            <td class="muted" data-label="Tanggal"><%= fmt.tanggal(o.created_at) %></td>
+            <td data-label="Ubah status">
               <% if (lanjut.length) { %>
                 <form class="status-form" method="post" action="/pesanan/<%= o.id %>/status">
                   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
