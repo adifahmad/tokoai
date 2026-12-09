@@ -1,0 +1,14 @@
+require('dotenv').config({ quiet: true });
+const http = require('http');
+const app = require('../app');
+
+const port = Number(process.env.PORT) || 3000;
+app.set('port', port);
+
+const server = http.createServer(app);
+server.listen(port, () => console.log(`TokoAI berjalan di http://localhost:${port}`));
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') console.error(`Port ${port} sudah dipakai.`);
+  else console.error(err);
+  process.exit(1);
+});

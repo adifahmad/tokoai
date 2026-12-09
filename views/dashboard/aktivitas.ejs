@@ -1,0 +1,15 @@
+<%- include('../partials/head') %>
+<div class="content-header"><div><h2>Aktivitas Terbaru</h2><p>Catatan otomatis dari pesanan dan perubahan katalog</p></div></div>
+<div class="content-scroll">
+  <div class="panel">
+    <div class="panel-title">🕒 Aktivitas Terbaru</div>
+    <% if (!list.length) { %><p class="muted" style="font-size:13px">Belum ada aktivitas.</p><% } %>
+    <% list.forEach(function (a) { %>
+      <div style="display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--border)">
+        <span style="font-size:16px"><%= a.ikon %></span>
+        <div style="flex:1"><div style="font-size:13px"><%= a.teks %></div><div class="hint" style="margin-top:2px"><%= fmt.waktuRelatif(a.created_at) %></div></div>
+      </div>
+    <% }) %>
+  </div>
+</div>
+<%- include('../partials/foot') %>

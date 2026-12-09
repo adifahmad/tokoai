@@ -1,0 +1,92 @@
+var express = require('express');
+var rateLimit = require('express-rate-limit');
+var h = require('../src/utils/asyncHandler');
+var dashboard = require('../src/controllers/dashboardController');
+var produk = require('../src/controllers/produkController');
+var pesanan = require('../src/controllers/pesananController');
+var analitik = require('../src/controllers/analitikController');
+var pengaturan = require('../src/controllers/pengaturanController');
+var chat = require('../src/controllers/chatController');
+
+module.exports = function (pool) {
+  var router = express.Router();
+
+  // cek login + ambil data toko milik user
+  router.use(h(async function (req, res, next) {
+    if (!req.session.user) {
+      if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'Sesi berakhir, silakan login lagi.' });
+      return res.redirect('/login');
+    }
+    const { rows } = await pool.query('SELECT * FROM toko WHERE id = $1', [req.session.user.tokoId]);
+    if (!rows[0]) return req.session.destroy(function () { res.redirect('/login'); });
+
+    req.toko = rows[0];
+    res.locals.toko = rows[0];
+    next();
+  }));
+
+  // angka badge di sidebar (stok menipis, pesanan baru, pesanan selesai)
+  router.use(async function (req, res, next) {
+    if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
+    try {
+      const { rows } = await pool.query(
+        `SELECT (SELECT COUNT(*) FROM produk  WHERE toko_id = $1 AND stok <= $2)::int     AS menipis,
+                (SELECT COUNT(*) FROM pesanan WHERE toko_id = $1 AND status = 'baru')::int    AS baru,
+                (SELECT COUNT(*) FROM pesanan WHERE toko_id = $1 AND status = 'selesai')::int AS selesai`,
+        [req.toko.id, req.toko.ambang_stok]
+      );
+      res.locals.nav = rows[0];
+    } catch (err) {
+      console.error('[badge sidebar]', err.message);
+    }
+    next();
+  });
+
+  // panggilan AI berbayar per token, jadi dibatasi per user
+  var aiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 15,
+    keyGenerator: function (req) { return 'u' + req.session.user.id; },
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Terlalu banyak permintaan ke AI. Tunggu sebentar ya.' },
+  });
+
+  // Dashboard
+  router.get('/', h(dashboard.beranda));
+  router.get('/aktivitas', h(dashboard.aktivitas));
+
+  // Katalog produk
+  router.get('/produk', h(produk.index));
+  router.get('/produk/kategori', h(produk.kategori));
+  router.post('/produk/kategori', h(produk.tambahKategori));
+  router.post('/produk', h(produk.create));
+  router.post('/produk/:id(\\d+)', h(produk.update));
+  router.post('/produk/:id(\\d+)/hapus', h(produk.remove));
+
+  // Pesanan
+  router.get('/pesanan', h(pesanan.index));
+  router.get('/pesanan/export', h(pesanan.exportCsv));
+  router.post('/pesanan', h(pesanan.create));
+  router.post('/pesanan/:id(\\d+)/status', h(pesanan.ubahStatus));
+
+  // Analitik AI
+  router.get('/analitik', h(analitik.insight));
+  router.post('/analitik/insight', h(analitik.refreshInsight));
+  router.get('/analitik/prediksi', h(analitik.prediksi));
+  router.get('/analitik/tren', h(analitik.tren));
+
+  // Pengaturan
+  router.get('/pengaturan', pengaturan.profil);
+  router.post('/pengaturan', h(pengaturan.simpanProfil));
+  router.get('/pengaturan/pembayaran', h(pengaturan.pembayaran));
+  router.post('/pengaturan/pembayaran', h(pengaturan.simpanPembayaran));
+  router.get('/pengaturan/pengiriman', pengaturan.pengiriman);
+  router.post('/pengaturan/pengiriman', h(pengaturan.simpanPengiriman));
+
+  // API (dipanggil lewat fetch dari browser)
+  router.post('/api/chat', aiLimiter, h(chat.chat));
+  router.post('/api/produk/:id(\\d+)/caption', aiLimiter, h(produk.caption));
+
+  return router;
+};

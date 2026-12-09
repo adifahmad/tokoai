@@ -1,0 +1,18 @@
+<%- include('../partials/head') %>
+<div class="content-header"><div><h2>Pengaturan</h2><p>Profil &amp; konfigurasi toko</p></div></div>
+<div class="content-scroll">
+  <form class="settings-card" method="post" action="/pengaturan">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h4>Profil Toko</h4>
+    <div class="form-row"><label for="t-nama">Nama Toko</label><input id="t-nama" name="nama" value="<%= toko.nama %>" required maxlength="120"></div>
+    <div class="form-grid-2">
+      <div class="form-row"><label for="t-kat">Kategori Usaha</label><input id="t-kat" name="kategori_usaha" value="<%= toko.kategori_usaha || '' %>" maxlength="120"></div>
+      <div class="form-row"><label for="t-kota">Kota</label><input id="t-kota" name="kota" value="<%= toko.kota || '' %>" maxlength="80"></div>
+    </div>
+    <div class="form-row"><label for="t-desc">Deskripsi Toko</label><textarea id="t-desc" name="deskripsi" rows="3" maxlength="1000"><%= toko.deskripsi || '' %></textarea></div>
+    <h4 style="margin-top:22px">Notifikasi Stok</h4>
+    <div class="form-row"><label for="t-ambang">Tandai stok menipis bila stok ≤ (unit)</label><input id="t-ambang" name="ambang_stok" type="number" min="0" max="1000" value="<%= toko.ambang_stok %>" required></div>
+    <button class="btn btn-primary" type="submit">Simpan Perubahan</button>
+  </form>
+</div>
+<%- include('../partials/foot') %>

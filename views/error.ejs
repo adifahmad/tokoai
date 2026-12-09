@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><%= status %> · TokoAI</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css"></head>
+<body class="auth-body">
+  <div class="auth-card" style="text-align:center">
+    <div class="auth-logo" style="justify-content:center"><span class="dot"></span>TokoAI</div>
+    <div class="kpi-value" style="margin:10px 0"><%= status %></div>
+    <p class="auth-sub"><%= message %></p>
+    <% if (error && error.stack && status >= 500) { %><pre style="text-align:left;font-size:11px;overflow:auto;max-height:240px"><%= error.stack %></pre><% } %>
+    <a class="btn btn-primary" href="/">Kembali ke Beranda</a>
+  </div>
+</body></html>

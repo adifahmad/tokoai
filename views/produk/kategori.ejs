@@ -1,0 +1,26 @@
+<%- include('../partials/head') %>
+<div class="content-header"><div><h2>Kategori</h2><p><%= kategori.length %> kategori · klik untuk melihat produknya</p></div></div>
+<div class="content-scroll">
+  <div class="product-grid" style="margin-bottom:22px">
+    <% kategori.forEach(function (k) { %>
+      <a class="product-card" href="/produk?kategori=<%= k.id %>">
+        <div class="product-img" style="background:linear-gradient(135deg, <%= k.warna %>, <%= k.warna %>cc); height:90px;"><%= k.nama %></div>
+        <div class="product-body">
+          <div class="product-name" style="min-height:auto"><%= k.jumlah_produk %> produk</div>
+          <div class="product-price"><%= fmt.rupiah(k.nilai_stok) %></div>
+          <div class="hint" style="margin-top:4px">total nilai stok</div>
+        </div>
+      </a>
+    <% }) %>
+  </div>
+  <div class="settings-card">
+    <h4>Tambah Kategori</h4>
+    <form method="post" action="/produk/kategori" class="form-grid-2" style="grid-template-columns:1fr 120px auto;align-items:end">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="form-row" style="margin:0"><label for="k-nama">Nama</label><input id="k-nama" name="nama" required maxlength="60" placeholder="Contoh: Tenun"></div>
+      <div class="form-row" style="margin:0"><label for="k-warna">Warna</label><input id="k-warna" class="color-input" name="warna" type="color" value="#5C7F52"></div>
+      <button class="btn btn-primary" type="submit">Tambah</button>
+    </form>
+  </div>
+</div>
+<%- include('../partials/foot') %>

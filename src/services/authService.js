@@ -1,0 +1,53 @@
+const bcrypt = require('bcrypt');
+const { query, withTransaction } = require('../config/db');
+
+const KATEGORI_AWAL = [
+  ['Umum', '#C4740F'],
+];
+const PEMBAYARAN_AWAL = [
+  ['Transfer Bank', 'Verifikasi manual, 1x24 jam', true],
+  ['QRIS', 'Verifikasi otomatis', true],
+  ['COD (Bayar di Tempat)', 'Khusus wilayah tertentu', false],
+];
+
+async function register({ nama, email, password, namaToko }) {
+  const hash = await bcrypt.hash(password, 12);
+  return withTransaction(async (c) => {
+    const exists = await c.query('SELECT 1 FROM users WHERE email = $1', [email]);
+    if (exists.rowCount) {
+      const err = new Error('Email sudah terdaftar.');
+      err.status = 409;
+      throw err;
+    }
+    const u = await c.query(
+      'INSERT INTO users (nama, email, password_hash) VALUES ($1,$2,$3) RETURNING id, nama, email',
+      [nama, email, hash]
+    );
+    const t = await c.query('INSERT INTO toko (user_id, nama) VALUES ($1,$2) RETURNING id, nama', [u.rows[0].id, namaToko]);
+    const tokoId = t.rows[0].id;
+    for (const [n, w] of KATEGORI_AWAL) {
+      await c.query('INSERT INTO kategori (toko_id, nama, warna) VALUES ($1,$2,$3)', [tokoId, n, w]);
+    }
+    for (const [n, k, a] of PEMBAYARAN_AWAL) {
+      await c.query('INSERT INTO metode_pembayaran (toko_id, nama, keterangan, aktif) VALUES ($1,$2,$3,$4)', [tokoId, n, k, a]);
+    }
+    return { ...u.rows[0], tokoId, namaToko: t.rows[0].nama };
+  });
+}
+
+async function login(email, password) {
+  const { rows } = await query(
+    `SELECT u.id, u.nama, u.email, u.password_hash, t.id AS toko_id, t.nama AS nama_toko
+       FROM users u JOIN toko t ON t.user_id = u.id
+      WHERE u.email = $1`,
+    [email]
+  );
+  const user = rows[0];
+  // Selalu jalankan bcrypt.compare agar waktu respons tidak membocorkan apakah email terdaftar.
+  const hash = user ? user.password_hash : '$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinval';
+  const cocok = await bcrypt.compare(password, hash);
+  if (!user || !cocok) return null;
+  return { id: user.id, nama: user.nama, email: user.email, tokoId: user.toko_id, namaToko: user.nama_toko };
+}
+
+module.exports = { register, login };

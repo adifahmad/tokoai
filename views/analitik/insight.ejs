@@ -1,0 +1,60 @@
+<%- include('../partials/head') %>
+<div class="content-header">
+  <div><h2>Analitik AI</h2><p>Insight dari pola penjualan toko, dihitung dari data transaksi</p></div>
+</div>
+<div class="content-scroll">
+  <div class="panel insight-panel">
+    <div class="insight-header">
+      <span style="position:relative">✨<span class="pulse-dot" style="position:absolute;top:-2px;right:-4px"></span></span>
+      <span style="font-weight:700;font-family:'Fraunces',serif;font-size:16px">AI Insight</span>
+      <span class="insight-live">
+        <% if (aiAktif) { %>
+          <form method="post" action="/analitik/insight" data-loading="Menganalisis…">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-sm" type="submit"><%= insight ? '↻ Perbarui insight' : 'Buat insight' %></button>
+          </form>
+        <% } %>
+      </span>
+    </div>
+    <% if (insight) { %>
+      <% insight.insights.forEach(function (s, i) { %>
+        <div class="insight-item" style="animation-delay:<%= (0.05 + i * 0.15).toFixed(2) %>s"><span class="insight-arrow">→</span><span><%= s %></span></div>
+      <% }) %>
+      <div class="insight-meta">Dibuat <%= fmt.waktuRelatif(insight.created_at) %> · model <%= insight.model %> · dari ringkasan 14 hari terakhir</div>
+    <% } else { %>
+      <div class="insight-empty">
+        <%= aiAktif ? 'Belum ada insight. Klik "Buat insight" untuk menganalisis omzet, produk terlaris, risiko stok, dan pola harian tokomu.'
+                    : 'Fitur AI belum aktif. Isi GROQ_API_KEY di file .env lalu jalankan ulang server.' %>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-title">📊 Prediksi Stok</div>
+      <table class="data-table">
+        <thead><tr><th>Produk</th><th>Stok</th><th>Estimasi Habis</th></tr></thead>
+        <tbody>
+          <% prediksi.forEach(function (p) { %>
+            <tr><td><%= p.nama %></td><td class="mono"><%= p.stok %></td>
+              <td class="lvl-<%= p.level %>"><%= p.stok === 0 ? 'Habis' : p.estimasi === null ? 'Belum terjual' : p.estimasi.toFixed(1).replace('.', ',') + ' hari' %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+      <a class="btn btn-ghost btn-sm" href="/analitik/prediksi" style="margin-top:8px">Lihat semua →</a>
+    </div>
+    <div class="panel">
+      <div class="panel-title">💬 Draf Caption AI</div>
+      <% if (!captions.length) { %>
+        <p class="muted" style="font-size:13px">Belum ada caption. Buka produk di Katalog lalu klik <b>Buat caption AI</b>.</p>
+      <% } %>
+      <div class="caption-list">
+        <% captions.forEach(function (c) { %>
+          <div class="ai-suggest-box">✨ <div><%= c.isi %><div class="caption-meta"><%= c.produk %> · <%= fmt.waktuRelatif(c.created_at) %></div></div></div>
+        <% }) %>
+      </div>
+      <p class="hint" style="margin-top:12px">Draf dibuat otomatis dari nama, kategori, dan deskripsi produk. Edit bebas sebelum posting.</p>
+    </div>
+  </div>
+</div>
+<%- include('../partials/foot') %>

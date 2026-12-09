@@ -1,0 +1,31 @@
+<%- include('../partials/auth-head') %>
+  <%- include('../partials/auth-story') %>
+  <main class="auth-panel">
+    <form class="auth-form" method="post" action="/login">
+      <h2>Masuk ke tokomu</h2>
+      <p class="lead">Lanjutkan mengelola pesanan dan stok.</p>
+
+      <% if (error) { %><div class="form-error" role="alert"><%= error %></div><% } %>
+
+      <% if (demo) { %>
+        <div class="auth-demo">
+          <div>Mau lihat dulu? Pakai akun demo<br><b><%= demo.email %></b></div>
+          <button class="btn btn-sm" type="button" id="isi-demo" data-email="<%= demo.email %>" data-password="<%= demo.password %>">Isi akun demo</button>
+        </div>
+      <% } %>
+
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="form-row"><label for="email">Email</label>
+        <input id="email" name="email" type="email" value="<%= email %>" autocomplete="email" required autofocus></div>
+      <div class="form-row"><label for="password">Password</label>
+        <div class="pw-field">
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button class="pw-toggle" type="button" data-toggle-pw="password" aria-label="Tampilkan password">Lihat</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" type="submit">Masuk</button>
+      <p class="auth-switch">Belum punya akun? <a href="/register">Daftarkan tokomu</a></p>
+    </form>
+  </main>
+<script src="/js/auth.js"></script>
+</body></html>

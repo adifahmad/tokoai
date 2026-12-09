@@ -1,0 +1,89 @@
+<%- include('../partials/head') %>
+<div class="content-header">
+  <div><h2>Pesanan</h2><p><%= perStatus.semua %> pesanan tercatat</p></div>
+  <div class="header-actions">
+    <a class="btn" href="/pesanan/export">⬇ Export CSV</a>
+    <button class="btn btn-primary" type="button" data-open="modal-pesanan" <%= produkTersedia.length ? '' : 'disabled title="Belum ada produk dengan stok"' %>>+ Pesanan Baru</button>
+  </div>
+</div>
+<div class="content-scroll">
+  <div class="status-tabs">
+    <a class="status-tab <%= !status ? 'active' : '' %>" href="/pesanan">Semua<span class="count"><%= perStatus.semua %></span></a>
+    <% ['baru','diproses','dikirim','selesai','batal'].forEach(function (s) { %>
+      <a class="status-tab <%= status === s ? 'active' : '' %>" href="/pesanan?status=<%= s %>"><%= STATUS_LABEL[s] %><span class="count"><%= perStatus[s] %></span></a>
+    <% }) %>
+  </div>
+
+  <% if (!pesanan.length) { %>
+    <div class="empty-state"><strong>Belum ada pesanan<%= status ? ' berstatus ' + STATUS_LABEL[status].toLowerCase() : '' %></strong>Pesanan yang dibuat akan otomatis mengurangi stok produk.</div>
+  <% } else { %>
+  <div class="panel" style="padding:0;overflow-x:auto">
+    <table class="data-table">
+      <thead><tr><th>Order ID</th><th>Pelanggan</th><th>Produk</th><th>Total</th><th>Status</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+      <tbody>
+        <% pesanan.forEach(function (o) { var lanjut = TRANSISI[o.status]; %>
+          <tr>
+            <td class="mono" style="font-weight:600">#<%= o.kode %></td>
+            <td><%= o.nama_pelanggan %><% if (o.kontak) { %><div class="hint"><%= o.kontak %></div><% } %></td>
+            <td><%= o.produk %></td>
+            <td class="mono"><%= fmt.rupiah(o.total) %></td>
+            <td><span class="status-pill status-<%= o.status %>"><%= STATUS_LABEL[o.status] %></span></td>
+            <td class="muted"><%= fmt.tanggal(o.created_at) %></td>
+            <td>
+              <% if (lanjut.length) { %>
+                <form class="status-form" method="post" action="/pesanan/<%= o.id %>/status">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="kembali" value="<%= status || '' %>">
+                  <select name="status" aria-label="Ubah status">
+                    <% lanjut.forEach(function (s) { %><option value="<%= s %>"><%= STATUS_LABEL[s] %></option><% }) %>
+                  </select>
+                  <button class="btn btn-sm" type="submit">Ubah</button>
+                </form>
+              <% } else { %><span class="hint">—</span><% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</div>
+
+<div class="modal-overlay" id="modal-pesanan">
+  <div class="modal-box">
+    <div class="modal-head"><h3>Pesanan Baru</h3><button class="modal-close" type="button" data-close>✕</button></div>
+    <form method="post" action="/pesanan" id="form-pesanan">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="form-row"><label for="op-nama">Nama Pelanggan</label><input id="op-nama" name="nama_pelanggan" required maxlength="120"></div>
+          <div class="form-row"><label for="op-kontak">Kontak (opsional)</label><input id="op-kontak" name="kontak" maxlength="60" placeholder="08xx / @instagram"></div>
+        </div>
+        <div class="form-row"><label>Produk</label>
+          <div id="item-list"></div>
+          <button class="btn btn-ghost btn-sm" type="button" id="btn-tambah-item">+ Tambah produk</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+          <span class="muted" style="font-size:12.5px">Total</span><span class="order-total" id="order-total">Rp0</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" type="button" data-close>Batal</button>
+        <button class="btn btn-primary" type="submit">Simpan Pesanan</button>
+      </div>
+    </form>
+    <template id="tpl-item">
+      <div class="item-row">
+        <select name="produk_id" required>
+          <option value="">Pilih produk…</option>
+          <% produkTersedia.forEach(function (p) { %>
+            <option value="<%= p.id %>" data-harga="<%= Number(p.harga) %>" data-stok="<%= p.stok %>"><%= p.nama %> · <%= fmt.rupiah(p.harga) %> (stok <%= p.stok %>)</option>
+          <% }) %>
+        </select>
+        <input name="qty" type="number" min="1" value="1" required aria-label="Jumlah">
+        <button class="btn btn-sm" type="button" data-hapus-item aria-label="Hapus baris">✕</button>
+      </div>
+    </template>
+  </div>
+</div>
+<%- include('../partials/foot') %>

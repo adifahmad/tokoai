@@ -1,0 +1,168 @@
+<%- include('../partials/head') %>
+<div class="content-scroll home">
+
+  <header class="home-head">
+    <div>
+      <p class="home-date"><%= tanggalHariIni %></p>
+      <h1 class="home-salam"><%= salam %>, <%= user.nama %>.</h1>
+      <p class="home-kalimat"><%= kalimat %></p>
+    </div>
+    <div class="home-actions">
+      <a class="btn" href="/produk?tambah=1">Tambah produk</a>
+      <a class="btn btn-primary" href="/pesanan?baru=1">Catat pesanan</a>
+    </div>
+  </header>
+
+  <%
+    var p = ringkasan.perubahan;
+    var arah = p === null ? 'flat' : p >= 0 ? 'up' : 'down';
+    var teksDelta = p === null ? 'Belum ada periode pembanding' : (p >= 0 ? 'Naik ' : 'Turun ') + Math.abs(p).toFixed(1).replace('.', ',') + '% dari 14 hari sebelumnya';
+  %>
+  <section class="home-stats" aria-label="Ringkasan 14 hari terakhir">
+    <div class="home-stat">
+      <span class="home-stat-label">Omzet 14 hari</span>
+      <span class="home-stat-value" title="<%= fmt.rupiah(ringkasan.omzet) %>"><%= fmt.rupiahRingkas(ringkasan.omzet) %></span>
+      <span class="home-stat-note <%= arah %>"><%= teksDelta %></span>
+    </div>
+    <div class="home-stat">
+      <span class="home-stat-label">Pesanan</span>
+      <span class="home-stat-value"><%= ringkasan.jumlah_pesanan %></span>
+      <span class="home-stat-note"><%= ringkasan.pesanan_baru %> belum diproses</span>
+    </div>
+    <div class="home-stat">
+      <span class="home-stat-label">Unit terjual</span>
+      <span class="home-stat-value"><%= ringkasan.terjual %></span>
+      <span class="home-stat-note">dari semua produk</span>
+    </div>
+    <div class="home-stat">
+      <span class="home-stat-label">Rata-rata per pesanan</span>
+      <span class="home-stat-value"><%= fmt.rupiahRingkas(rataPesanan) %></span>
+      <span class="home-stat-note">nilai belanja pelanggan</span>
+    </div>
+  </section>
+
+  <div class="home-grid">
+    <section class="home-panel home-chart">
+      <div class="home-panel-head">
+        <h2>Omzet harian</h2>
+        <span class="hint">14 hari terakhir, pesanan batal tidak dihitung</span>
+      </div>
+      <figure class="chart-wrap">
+        <svg class="chart" viewBox="0 0 <%= grafik.lebar %> <%= grafik.tinggi %>" role="img" aria-label="Grafik batang omzet harian 14 hari terakhir">
+          <% grafik.garis.forEach(function (g, i) { %>
+            <line class="chart-grid <%= i === 0 ? 'base' : '' %>" x1="<%= grafik.kiri %>" x2="<%= grafik.lebar - grafik.kanan %>" y1="<%= g.y %>" y2="<%= g.y %>" />
+            <text class="chart-ylabel" x="<%= grafik.kiri - 8 %>" y="<%= g.y + 4 %>" text-anchor="end"><%= g.label %></text>
+          <% }) %>
+          <% grafik.batang.forEach(function (b, i) { %>
+            <g class="chart-bar <%= b.hariIni ? 'today' : '' %>" tabindex="0"
+               data-tip-judul="<%= b.labelPanjang %><%= b.hariIni ? ' (berjalan)' : '' %>"
+               data-tip-nilai="<%= fmt.rupiah(b.omzet) %>"
+               data-tip-sub="<%= b.pesanan %> pesanan">
+              <title><%= b.labelPanjang %>: <%= fmt.rupiah(b.omzet) %>, <%= b.pesanan %> pesanan</title>
+              <rect class="chart-hit" x="<%= b.xPita %>" y="0" width="<%= b.lebarPita %>" height="<%= grafik.dasarY %>" />
+              <% if (b.path) { %><path d="<%= b.path %>" /><% } %>
+              <% if (b.hariIni || i % 2 === 1) { %>
+                <text class="chart-xlabel <%= b.hariIni ? 'strong' : '' %>" x="<%= b.xTengah %>" y="<%= grafik.dasarY + 16 %>" text-anchor="middle"><%= b.labelHari %></text>
+                <text class="chart-xlabel dim" x="<%= b.xTengah %>" y="<%= grafik.dasarY + 30 %>" text-anchor="middle"><%= b.labelTgl %></text>
+              <% } %>
+            </g>
+          <% }) %>
+        </svg>
+        <div class="chart-tip" id="chart-tip" hidden></div>
+      </figure>
+      <details class="chart-table">
+        <summary>Lihat sebagai tabel</summary>
+        <table class="data-table">
+          <thead><tr><th>Tanggal</th><th>Omzet</th><th>Pesanan</th></tr></thead>
+          <tbody>
+            <% grafik.batang.slice().reverse().forEach(function (b) { %>
+              <tr><td><%= b.labelPanjang %></td><td class="mono"><%= fmt.rupiah(b.omzet) %></td><td class="mono"><%= b.pesanan %></td></tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <section class="home-panel home-todo">
+      <div class="home-panel-head"><h2>Perlu tindakan</h2></div>
+      <% if (!ringkasan.pesanan_baru && !perhatian.length) { %>
+        <p class="home-empty">Semua beres. Tidak ada pesanan yang menunggu dan stok masih aman.</p>
+      <% } %>
+      <ul class="todo-list">
+        <% if (ringkasan.pesanan_baru) { %>
+          <li>
+            <a class="todo-item order" href="/pesanan?status=baru">
+              <span class="todo-title"><%= ringkasan.pesanan_baru %> pesanan baru</span>
+              <span class="todo-sub">Ubah status ke diproses setelah dicek</span>
+            </a>
+          </li>
+        <% } %>
+        <% perhatian.forEach(function (pr) { %>
+          <li>
+            <a class="todo-item <%= pr.level %>" href="/produk?filter=menipis">
+              <span class="todo-title"><%= pr.nama %></span>
+              <span class="todo-sub">
+                <% if (pr.stok === 0) { %>Stok habis, restock segera
+                <% } else if (pr.estimasi !== null) { %>Sisa <%= pr.stok %>, habis sekitar <%= Number(pr.estimasi.toFixed(1)).toLocaleString('id-ID') %> hari lagi
+                <% } else { %>Sisa <%= pr.stok %>, di bawah batas stok<% } %>
+              </span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+
+      <% if (aiAktif) { %>
+        <div class="home-ask">
+          <p>Tanya asisten</p>
+          <div class="home-ask-chips">
+            <button class="chat-chip" type="button" data-tanya="Produk mana yang harus aku restock minggu ini?">Restock minggu ini</button>
+            <button class="chat-chip" type="button" data-tanya="Bandingkan omzet 7 hari terakhir dengan 7 hari sebelumnya.">Omzet minggu ini</button>
+            <button class="chat-chip" type="button" data-tanya="Siapa saja pesanan baru yang belum diproses?">Pesanan baru</button>
+          </div>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="home-panel home-orders">
+      <div class="home-panel-head">
+        <h2>Pesanan terbaru</h2>
+        <a class="home-link" href="/pesanan">Semua pesanan</a>
+      </div>
+      <% if (!pesananTerbaru.length) { %>
+        <p class="home-empty">Belum ada pesanan. Catat pesanan pertama dari tombol di atas.</p>
+      <% } %>
+      <ul class="order-list">
+        <% pesananTerbaru.forEach(function (o) { %>
+          <li class="order-row">
+            <div class="order-main">
+              <span class="order-name"><%= o.nama_pelanggan %></span>
+              <span class="order-items"><%= o.produk %></span>
+            </div>
+            <div class="order-meta">
+              <span class="order-amount"><%= fmt.rupiah(o.total) %></span>
+              <span class="status-pill status-<%= o.status %>"><%= STATUS_LABEL[o.status] %></span>
+            </div>
+            <span class="order-time"><%= fmt.waktuRelatif(o.created_at) %></span>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+
+    <section class="home-panel home-top">
+      <div class="home-panel-head"><h2>Produk terlaris</h2><span class="hint">berdasarkan omzet</span></div>
+      <% if (!terlaris.length) { %>
+        <p class="home-empty">Belum ada penjualan dalam 14 hari terakhir.</p>
+      <% } %>
+      <ol class="top-list">
+        <% terlaris.forEach(function (t) { %>
+          <li>
+            <div class="top-row"><span class="top-name"><%= t.nama %></span><span class="top-val"><%= fmt.rupiahRingkas(t.omzet) %></span></div>
+            <div class="top-track"><div class="top-fill" style="width:<%= Math.max(3, Math.round(t.omzet / terlaris[0].omzet * 100)) %>%"></div></div>
+            <span class="top-sub"><%= t.qty %> unit</span>
+          </li>
+        <% }) %>
+      </ol>
+    </section>
+  </div>
+</div>
+<%- include('../partials/foot') %>

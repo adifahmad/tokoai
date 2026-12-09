@@ -1,0 +1,34 @@
+<%- include('../partials/head') %>
+<div class="content-header"><div><h2>Tren Produk</h2><p>Unit terjual 7 hari terakhir dibanding 7 hari sebelumnya</p></div></div>
+<div class="content-scroll">
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-title">📈 Tren Penjualan per Produk</div>
+      <% var maks = Math.max.apply(null, tren.map(function (t) { return Math.max(t.minggu_ini, t.minggu_lalu); }).concat([1])); %>
+      <% tren.forEach(function (t) {
+           var naik = t.perubahan === null ? t.minggu_ini > 0 : t.perubahan >= 0;
+           var label = t.perubahan === null ? (t.minggu_ini > 0 ? 'baru terjual' : 'tidak ada penjualan') : (naik ? '▲ ' : '▼ ') + Math.abs(Math.round(t.perubahan)) + '%'; %>
+        <div class="prod-row">
+          <div class="prod-top">
+            <span class="name"><%= t.nama %></span>
+            <span class="val" style="color:var(<%= t.perubahan === null && !t.minggu_ini ? '--text-hint' : naik ? '--sage' : '--coral' %>);font-weight:700"><%= label %></span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:<%= Math.round(t.minggu_ini / maks * 100) %>%;background:var(<%= naik ? '--sage' : '--coral' %>)"></div></div>
+          <div class="hint" style="margin-top:3px"><%= t.minggu_ini %> unit minggu ini · <%= t.minggu_lalu %> unit minggu lalu</div>
+        </div>
+      <% }) %>
+    </div>
+    <div class="panel">
+      <div class="panel-title">🗂️ Kinerja per Kategori (14 hari)</div>
+      <table class="data-table">
+        <thead><tr><th>Kategori</th><th>Omzet</th><th>Unit</th><th>Harga Rata-rata</th></tr></thead>
+        <tbody>
+          <% kategori.forEach(function (k) { %>
+            <tr><td><%= k.kategori %></td><td class="mono"><%= fmt.rupiahRingkas(k.omzet) %></td><td class="mono"><%= k.qty %></td><td class="mono"><%= fmt.rupiahRingkas(k.harga_rata) %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<%- include('../partials/foot') %>
