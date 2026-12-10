@@ -1,0 +1,63 @@
+<%- include('../partials/head') %>
+<div class="content-header">
+  <div><h2>Kelola Toko</h2><p><%= ringkas.total %> toko terdaftar, <%= ringkas.premiumBayar %> Premium berbayar, <%= ringkas.masaCoba %> masa coba</p></div>
+</div>
+<div class="content-scroll">
+  <div class="home-stats" style="grid-template-columns:repeat(3,1fr)">
+    <div class="home-stat"><span class="home-stat-label">Toko terdaftar</span><span class="home-stat-value"><%= ringkas.total %></span></div>
+    <div class="home-stat"><span class="home-stat-label">Premium berbayar</span><span class="home-stat-value"><%= ringkas.premiumBayar %></span></div>
+    <div class="home-stat"><span class="home-stat-label">Perkiraan pemasukan bulanan</span><span class="home-stat-value"><%= fmt.rupiahRingkas(ringkas.premiumBayar * harga) %></span></div>
+  </div>
+
+  <div class="panel" style="padding:0;overflow-x:auto">
+    <table class="data-table responsive">
+      <thead><tr><th>Toko</th><th>Pemilik</th><th>Produk</th><th>Pesanan</th><th>AI hari ini</th><th>Paket</th><th>Aksi</th></tr></thead>
+      <tbody>
+        <% daftar.forEach(function (t) { %>
+          <tr>
+            <td class="row-head" data-label=""><%= t.nama %><div class="hint">ID <%= t.id %><%= t.kota ? ', ' + t.kota : '' %></div></td>
+            <td data-label="Pemilik"><%= t.pemilik %><div class="hint"><%= t.email %></div></td>
+            <td class="mono" data-label="Produk"><%= t.produk %></td>
+            <td class="mono" data-label="Pesanan"><%= t.pesanan %></td>
+            <td class="mono" data-label="AI hari ini"><%= t.chat_hari_ini %></td>
+            <td data-label="Paket">
+              <span class="plan-pill <%= t.st.kode %>"><%= t.st.masaCoba ? 'Masa coba' : t.st.sumber === 'demo' ? 'Demo' : t.st.nama %></span>
+              <% if (t.st.premium) { %><div class="hint">s.d. <%= fmt.tanggal(t.st.sampai) %></div><% } %>
+            </td>
+            <td data-label="Aksi">
+              <% if (t.st.sumber !== 'demo') { %>
+              <form class="status-form" method="post" action="/admin/toko/<%= t.id %>/premium">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <select name="hari" aria-label="Lama Premium">
+                  <option value="30">+30 hari</option>
+                  <option value="90">+90 hari</option>
+                  <option value="365">+1 tahun</option>
+                </select>
+                <button class="btn btn-sm btn-primary" type="submit">Aktifkan</button>
+              </form>
+              <% if (t.st.premium) { %>
+                <form method="post" action="/admin/toko/<%= t.id %>/cabut" style="margin-top:6px" data-konfirmasi="Cabut Premium untuk <%= t.nama %>?">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn btn-sm btn-danger" type="submit">Cabut</button>
+                </form>
+              <% } %>
+              <% } else { %><span class="hint">—</span><% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Riwayat aktivasi</div>
+    <% if (!riwayat.length) { %><p class="muted" style="font-size:13px">Belum ada aktivasi Premium.</p><% } %>
+    <% riwayat.forEach(function (r) { %>
+      <div style="padding:9px 0;border-bottom:1px solid var(--border);font-size:13px">
+        <b><%= r.toko %></b>: <%= r.aksi === 'aktifkan' ? 'Premium +' + r.hari + ' hari' : 'Premium dicabut' %>
+        <div class="hint"><%= fmt.waktuRelatif(r.created_at) %> oleh <%= r.oleh %></div>
+      </div>
+    <% }) %>
+  </div>
+</div>
+<%- include('../partials/foot') %>

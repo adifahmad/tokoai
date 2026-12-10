@@ -46,9 +46,18 @@
       body: JSON.stringify(body || {}),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Permintaan gagal.');
+    if (!res.ok) {
+      const err = new Error(data.error || 'Permintaan gagal.');
+      err.upgrade = Boolean(data.upgrade);
+      throw err;
+    }
     return data;
   }
+
+  // Form yang butuh konfirmasi (mis. cabut Premium di halaman admin).
+  $$('form[data-konfirmasi]').forEach((f) => f.addEventListener('submit', (e) => {
+    if (!confirm(f.dataset.konfirmasi)) e.preventDefault();
+  }));
 
   // ---------- Katalog: tambah / edit produk ----------
   const formProduk = $('#form-produk');
@@ -144,6 +153,67 @@
     });
     $('#btn-tambah-item').addEventListener('click', tambah);
     tambah();
+
+    // Tempel chat → AI mengisi formulir. Tidak menyimpan; penjual tetap menekan Simpan.
+    const btnEkstrak = $('#btn-ekstrak');
+    if (btnEkstrak) btnEkstrak.addEventListener('click', async () => {
+      const teks = $('#op-chat').value.trim();
+      const info = $('#ekstrak-info');
+      if (teks.length < 5) { $('#op-chat').focus(); return; }
+      btnEkstrak.disabled = true;
+      btnEkstrak.textContent = 'Membaca chat…';
+      info.hidden = true;
+      try {
+        const h = await postJson('/api/pesanan/ekstrak', { teks });
+        if (h.nama_pelanggan) $('#op-nama').value = h.nama_pelanggan;
+        if (h.kontak) $('#op-kontak').value = h.kontak;
+        if (h.catatan) $('#op-catatan').value = h.catatan;
+
+        const catatanInfo = [];
+        list.innerHTML = '';
+        h.items.forEach((it) => {
+          list.appendChild(tpl.content.cloneNode(true));
+          const row = list.lastElementChild;
+          const sel = row.querySelector('select');
+          if (sel.querySelector(`option[value="${it.produk_id}"]`)) {
+            sel.value = String(it.produk_id);
+            row.querySelector('input').value = it.qty;
+            if (it.qty > it.stok) catatanInfo.push(`Stok ${it.nama} hanya ${it.stok}, pesanan minta ${it.qty}.`);
+          } else {
+            row.remove();
+            catatanInfo.push(`${it.nama} stoknya habis, jadi tidak dimasukkan.`);
+          }
+        });
+        if (!list.children.length) tambah();
+        h.tidakDikenal.forEach((n) => catatanInfo.push(`"${n}" tidak ditemukan di katalog. Pilih produknya manual.`));
+        hitung();
+
+        info.innerHTML = '';
+        const judul = document.createElement('b');
+        judul.textContent = catatanInfo.length ? 'Formulir terisi, tapi cek dulu:' : 'Formulir terisi. Cek sekali lagi, lalu simpan.';
+        info.appendChild(judul);
+        catatanInfo.forEach((t) => {
+          const d = document.createElement('div');
+          d.textContent = '• ' + t;
+          info.appendChild(d);
+        });
+        info.classList.toggle('warn', catatanInfo.length > 0);
+        info.hidden = false;
+      } catch (err) {
+        info.innerHTML = '';
+        info.textContent = err.message;
+        if (err.upgrade) {
+          const a = document.createElement('a');
+          a.href = '/pengaturan/paket'; a.className = 'chat-upgrade'; a.textContent = ' Lihat paket Premium';
+          info.appendChild(a);
+        }
+        info.classList.add('warn');
+        info.hidden = false;
+      } finally {
+        btnEkstrak.disabled = false;
+        btnEkstrak.textContent = 'Isi otomatis';
+      }
+    });
   }
 
   // ---------- Beranda: tooltip grafik omzet ----------
@@ -193,10 +263,30 @@
     ringkasan_pesanan: 'pesanan', produk_terlaris: 'penjualan', prediksi_stok: 'prediksi stok',
   };
 
+  // Tampilkan jawaban model dengan aman: hanya **tebal** dan daftar "- " yang dikenali,
+  // semuanya dibuat sebagai node teks (bukan innerHTML), jadi HTML/script di jawaban tidak dijalankan.
+  function tulisTeks(el, teks) {
+    String(teks).split('\n').forEach((baris, i) => {
+      if (i > 0) el.appendChild(document.createElement('br'));
+      const daftar = baris.match(/^\s*[-*•]\s+(.*)$/);
+      if (daftar) { el.appendChild(document.createTextNode('• ')); baris = daftar[1]; }
+      baris = baris.replace(/^#{1,6}\s+/, '');
+      baris.split(/(\*\*[^*]+\*\*)/).forEach((bagian) => {
+        if (/^\*\*[^*]+\*\*$/.test(bagian)) {
+          const b = document.createElement('strong');
+          b.textContent = bagian.slice(2, -2);
+          el.appendChild(b);
+        } else if (bagian) {
+          el.appendChild(document.createTextNode(bagian));
+        }
+      });
+    });
+  }
+
   function tambahPesan(siapa, teks, sumber) {
     const div = document.createElement('div');
     div.className = 'msg msg-' + siapa;
-    div.textContent = teks; // textContent: aman dari HTML/script di jawaban model
+    tulisTeks(div, teks);
     if (sumber && sumber.length) {
       const s = document.createElement('div');
       s.className = 'chat-sources';
@@ -226,6 +316,8 @@
     teks = (teks || '').trim();
     if (!teks || sibuk || !aiAktif) return;
     sibuk = true;
+    const quick = $('#chat-quick');
+    if (quick) quick.hidden = true; // beri ruang lebih untuk percakapan
     tambahPesan('user', teks);
     input.value = '';
     const typing = document.createElement('div');
@@ -241,6 +333,14 @@
     } catch (err) {
       typing.remove();
       tambahPesan('error', err.message);
+      if (err.upgrade) {
+        const link = document.createElement('a');
+        link.href = '/pengaturan/paket';
+        link.className = 'chat-upgrade';
+        link.textContent = 'Lihat paket Premium';
+        pesanWrap.lastElementChild.appendChild(document.createElement('br'));
+        pesanWrap.lastElementChild.appendChild(link);
+      }
     } finally {
       sibuk = false;
     }

@@ -1,5 +1,6 @@
 const tokoService = require('../services/tokoService');
 const { teks, angka, asArray } = require('../utils/validate');
+const paketService = require('../services/paketService');
 
 const view = (sub, title) => ({ section: 'pengaturan', sub, title });
 
@@ -43,4 +44,15 @@ exports.simpanPengiriman = async (req, res) => {
   if (errors.length) req.flash('error', errors.join(' '));
   else { await tokoService.updatePengiriman(req.toko.id, data); req.flash('ok', 'Pengaturan pengiriman disimpan.'); }
   res.redirect('/pengaturan/pengiriman');
+};
+
+exports.paket = async (req, res) => {
+  const pemakaian = await paketService.ringkasPemakaian(req.toko);
+  const cfg = paketService.cfg;
+  const pesanWa = `Halo, saya mau upgrade TokoAI Premium.\nToko: ${req.toko.nama} (ID ${req.toko.id})\nEmail: ${req.session.user.email}`;
+  res.render('pengaturan/paket', {
+    ...view('paket', 'Paket & Langganan'),
+    pemakaian, BATAS: cfg.BATAS, harga: cfg.hargaBulanan, infoPembayaran: cfg.infoPembayaran,
+    linkWa: cfg.waAdmin ? `https://wa.me/${cfg.waAdmin}?text=${encodeURIComponent(pesanWa)}` : null,
+  });
 };

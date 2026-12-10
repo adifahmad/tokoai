@@ -23,7 +23,13 @@ async function register({ nama, email, password, namaToko }) {
       'INSERT INTO users (nama, email, password_hash) VALUES ($1,$2,$3) RETURNING id, nama, email',
       [nama, email, hash]
     );
-    const t = await c.query('INSERT INTO toko (user_id, nama) VALUES ($1,$2) RETURNING id, nama', [u.rows[0].id, namaToko]);
+    // Toko baru mendapat masa coba Premium (default 14 hari), lalu otomatis kembali ke Gratis.
+    const t = await c.query(
+      `INSERT INTO toko (user_id, nama, premium_sampai, premium_sumber)
+       VALUES ($1, $2, CASE WHEN $3::int > 0 THEN now() + make_interval(days => $3::int) END, CASE WHEN $3::int > 0 THEN 'coba' END)
+       RETURNING id, nama`,
+      [u.rows[0].id, namaToko, require('../config/paket').hariMasaCoba]
+    );
     const tokoId = t.rows[0].id;
     for (const [n, w] of KATEGORI_AWAL) {
       await c.query('INSERT INTO kategori (toko_id, nama, warna) VALUES ($1,$2,$3)', [tokoId, n, w]);

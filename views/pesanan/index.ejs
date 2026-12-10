@@ -24,7 +24,7 @@
         <% pesanan.forEach(function (o) { var lanjut = TRANSISI[o.status]; %>
           <tr>
             <td class="mono row-head" data-label="" style="font-weight:600">#<%= o.kode %></td>
-            <td data-label="Pelanggan"><%= o.nama_pelanggan %><% if (o.kontak) { %><div class="hint"><%= o.kontak %></div><% } %></td>
+            <td data-label="Pelanggan"><%= o.nama_pelanggan %><% if (o.kontak) { %><div class="hint"><%= o.kontak %></div><% } %><% if (o.catatan) { %><div class="hint order-note"><%= o.catatan %></div><% } %></td>
             <td data-label="Produk"><%= o.produk %></td>
             <td class="mono" data-label="Total"><%= fmt.rupiah(o.total) %></td>
             <td data-label="Status"><span class="status-pill status-<%= o.status %>"><%= STATUS_LABEL[o.status] %></span></td>
@@ -55,6 +55,17 @@
     <form method="post" action="/pesanan" id="form-pesanan">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="modal-body">
+        <% if (aiAktif) { %>
+        <div class="paste-box">
+          <label for="op-chat">Tempel chat pesanan <span class="hint">(opsional)</span></label>
+          <textarea id="op-chat" rows="3" maxlength="2000" placeholder="Contoh: Kak, pesan batik mega mendung 2 sama gelang manik 1 ya. Kirim ke Jl. Melati 5 Bekasi, a.n. Rina 081234567890"></textarea>
+          <div class="paste-actions">
+            <button class="btn btn-sm btn-primary" type="button" id="btn-ekstrak">Isi otomatis</button>
+            <span class="hint">AI mengisi formulir di bawah. Cek dulu sebelum menyimpan.</span>
+          </div>
+          <div class="paste-info" id="ekstrak-info" hidden></div>
+        </div>
+        <% } %>
         <div class="form-grid-2">
           <div class="form-row"><label for="op-nama">Nama Pelanggan</label><input id="op-nama" name="nama_pelanggan" required maxlength="120"></div>
           <div class="form-row"><label for="op-kontak">Kontak (opsional)</label><input id="op-kontak" name="kontak" maxlength="60" placeholder="08xx / @instagram"></div>
@@ -63,6 +74,8 @@
           <div id="item-list"></div>
           <button class="btn btn-ghost btn-sm" type="button" id="btn-tambah-item">+ Tambah produk</button>
         </div>
+        <div class="form-row"><label for="op-catatan">Catatan / alamat kirim (opsional)</label>
+          <textarea id="op-catatan" name="catatan" rows="2" maxlength="500"></textarea></div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
           <span class="muted" style="font-size:12.5px">Total</span><span class="order-total" id="order-total">Rp0</span>
         </div>

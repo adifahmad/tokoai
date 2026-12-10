@@ -1,3 +1,4 @@
+// Validasi konfigurasi di satu tempat. Nilai rahasia tidak pernah dicetak ke log.
 require('dotenv').config({ quiet: true });
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -16,5 +17,6 @@ module.exports = {
   databaseSsl: process.env.DATABASE_SSL === 'true',
   sessionSecret: process.env.SESSION_SECRET || 'dev-only-' + require('crypto').randomBytes(16).toString('hex'),
   groqApiKey: process.env.GROQ_API_KEY || '',
-  groqModel: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+  // llama-3.3-70b-versatile dimatikan Groq 16 Agustus 2026; penggantinya openai/gpt-oss-120b.
+  groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
 };

@@ -21,7 +21,7 @@ var usersRouter = require('./routes/users')(pool);
 
 var app = express();
 
-
+// view engine setup
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'ejs');
 if (env.isProd) app.set('trust proxy', 1); // di belakang proxy Render
@@ -46,7 +46,12 @@ app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.use(session({
-  store: new PgSession({ pool: pool, tableName: 'session' }),
+  store: new PgSession({
+    pool: pool,
+    tableName: 'session',
+    // Di Vercel (serverless) timer pembersih sesi dimatikan; sesi kedaluwarsa tetap ditolak saat dibaca.
+    pruneSessionInterval: process.env.VERCEL ? false : 60 * 15,
+  }),
   name: 'tokoai.sid',
   secret: env.sessionSecret,
   resave: false,
@@ -62,6 +67,8 @@ app.use(function (req, res, next) {
   res.locals.section = null;
   res.locals.sub = null;
   res.locals.nav = { menipis: 0, baru: 0, selesai: 0 };
+  res.locals.isAdmin = false;
+  res.locals.paket = { kode: 'gratis', nama: 'Gratis', premium: false, batas: {} };
   next();
 });
 

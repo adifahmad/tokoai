@@ -1,3 +1,4 @@
+// Semua halaman & API yang butuh login.
 var express = require('express');
 var rateLimit = require('express-rate-limit');
 var h = require('../src/utils/asyncHandler');
@@ -7,6 +8,8 @@ var pesanan = require('../src/controllers/pesananController');
 var analitik = require('../src/controllers/analitikController');
 var pengaturan = require('../src/controllers/pengaturanController');
 var chat = require('../src/controllers/chatController');
+var admin = require('../src/controllers/adminController');
+var paketService = require('../src/services/paketService');
 
 module.exports = function (pool) {
   var router = express.Router();
@@ -21,7 +24,10 @@ module.exports = function (pool) {
     if (!rows[0]) return req.session.destroy(function () { res.redirect('/login'); });
 
     req.toko = rows[0];
+    req.paket = paketService.status(rows[0]);
     res.locals.toko = rows[0];
+    res.locals.paket = req.paket;
+    res.locals.isAdmin = paketService.isAdmin(req.session.user);
     next();
   }));
 
@@ -82,10 +88,17 @@ module.exports = function (pool) {
   router.get('/pengaturan/pembayaran', h(pengaturan.pembayaran));
   router.post('/pengaturan/pembayaran', h(pengaturan.simpanPembayaran));
   router.get('/pengaturan/pengiriman', pengaturan.pengiriman);
+  router.get('/pengaturan/paket', h(pengaturan.paket));
+
+  // Admin (hanya email di ADMIN_EMAILS; selain itu dianggap halaman tidak ada)
+  router.get('/admin', admin.wajibAdmin, h(admin.index));
+  router.post('/admin/toko/:id(\\d+)/premium', admin.wajibAdmin, h(admin.aktifkan));
+  router.post('/admin/toko/:id(\\d+)/cabut', admin.wajibAdmin, h(admin.cabut));
   router.post('/pengaturan/pengiriman', h(pengaturan.simpanPengiriman));
 
   // API (dipanggil lewat fetch dari browser)
   router.post('/api/chat', aiLimiter, h(chat.chat));
+  router.post('/api/pesanan/ekstrak', aiLimiter, h(pesanan.ekstrak));
   router.post('/api/produk/:id(\\d+)/caption', aiLimiter, h(produk.caption));
 
   return router;

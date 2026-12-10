@@ -1,3 +1,5 @@
+// Data demo "Kriya Nusantara" dengan riwayat pesanan 4 minggu, supaya dashboard & AI punya pola nyata.
+// Aman dijalankan ulang: akun demo lama dihapus dulu (cascade).
 require('dotenv').config({ quiet: true });
 const bcrypt = require('bcrypt');
 const { pool, withTransaction } = require('../src/config/db');
@@ -7,6 +9,7 @@ const PASSWORD = process.env.SEED_PASSWORD || 'demo12345';
 
 const KATEGORI = [['Batik', '#C4740F'], ['Aksesoris', '#6B3F63'], ['Tenun', '#5C7F52'], ['Kerajinan', '#B0552B']];
 
+// [nama, kategori, harga, stok akhir, bobot laku, deskripsi]
 const PRODUK = [
   ['Batik Tulis Mega Mendung', 'Batik', 450000, 12, 5, 'Kain batik tulis motif Mega Mendung, katun primissima 2 x 1,15 m, pewarna alami.'],
   ['Tas Rajut Handmade', 'Aksesoris', 185000, 5, 3, 'Tas rajut benang katun, dirajut tangan, ukuran 30 x 25 cm, tali bahu panjang.'],
@@ -23,6 +26,7 @@ const PRODUK = [
 const PELANGGAN = ['Sari Wulandari', 'Budi Santoso', 'Rina Marlina', 'Ahmad Fauzi', 'Dewi Lestari', 'Eko Prasetyo',
   'Fitri Handayani', 'Galih Nugroho', 'Hana Pertiwi', 'Indra Kurniawan', 'Joko Susilo', 'Kartika Sari', 'Lukman Hakim', 'Maya Anggraini'];
 
+// PRNG deterministik supaya data demo selalu sama.
 let seed = 20261125;
 const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 const pilih = (arr) => arr[Math.floor(rand() * arr.length)];
@@ -40,9 +44,10 @@ function pilihBerbobot(items) {
     const { rows: [u] } = await c.query(
       'INSERT INTO users (nama, email, password_hash) VALUES ($1,$2,$3) RETURNING id', ['Kriya Nusantara', EMAIL, hash]);
     const { rows: [t] } = await c.query(
-      `INSERT INTO toko (user_id, nama, kategori_usaha, kota, deskripsi, ambang_stok)
+      `INSERT INTO toko (user_id, nama, kategori_usaha, kota, deskripsi, ambang_stok, premium_sampai, premium_sumber)
        VALUES ($1,'Kriya Nusantara','Batik & Kerajinan','Yogyakarta',
-               'Toko batik & kerajinan tangan asli Yogyakarta, dikelola langsung oleh pengrajin lokal sejak 2019.', 5)
+               'Toko batik & kerajinan tangan asli Yogyakarta, dikelola langsung oleh pengrajin lokal sejak 2019.', 5,
+               now() + interval '10 years', 'demo')
        RETURNING id`, [u.id]);
     const tokoId = t.id;
 
@@ -66,6 +71,7 @@ function pilihBerbobot(items) {
       produk.push({ id: p.id, nama, harga, bobot });
     }
 
+    // Pesanan 28 hari terakhir. Akhir pekan lebih ramai, dan 14 hari terakhir sedikit lebih ramai dari sebelumnya.
     let kode = 1000;
     for (let hariLalu = 27; hariLalu >= 0; hariLalu--) {
       const tgl = new Date(Date.now() - hariLalu * 86400000);

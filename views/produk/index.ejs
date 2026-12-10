@@ -74,7 +74,9 @@
 
         <div id="mp-ai" hidden>
           <div class="ai-suggest-box">✨ <div>
-            <% if (aiAktif) { %>Buat 2 draf caption promosi Instagram dari data produk ini.
+            <% if (!paket.premium) { %>Caption promosi Instagram otomatis tersedia di paket Premium.
+              <div style="margin-top:8px"><a class="btn btn-sm" href="/pengaturan/paket">Lihat paket Premium</a></div>
+            <% } else if (aiAktif) { %>Buat 2 draf caption promosi Instagram dari data produk ini.
               <div style="margin-top:8px"><button class="btn btn-sm" type="button" id="btn-caption">Buat caption AI</button></div>
             <% } else { %>Fitur caption AI aktif setelah <code>GROQ_API_KEY</code> diisi di .env.<% } %>
           </div></div>

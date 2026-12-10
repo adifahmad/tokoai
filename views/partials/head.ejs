@@ -38,6 +38,7 @@
       <div class="avatar-sm"><%= toko.nama.split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase() %></div>
       <div><div style="font-weight:600"><%= user.nama %></div><div style="opacity:.7;font-size:11px">Pemilik Toko</div></div>
     </div>
+    <% if (isAdmin) { %><a class="btn-logout <%= section === 'admin' ? 'is-active' : '' %>" href="/admin">Admin</a><% } %>
     <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn-logout" type="submit">Keluar</button></form>
   </div>
 </div>

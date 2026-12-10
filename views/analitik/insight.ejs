@@ -8,7 +8,7 @@
       <span style="position:relative">✨<span class="pulse-dot" style="position:absolute;top:-2px;right:-4px"></span></span>
       <span style="font-weight:700;font-family:'Fraunces',serif;font-size:16px">AI Insight</span>
       <span class="insight-live">
-        <% if (aiAktif) { %>
+        <% if (aiAktif && paket.premium) { %>
           <form method="post" action="/analitik/insight" data-loading="Menganalisis…">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button class="btn btn-sm" type="submit"><%= insight ? '↻ Perbarui insight' : 'Buat insight' %></button>
@@ -16,7 +16,12 @@
         <% } %>
       </span>
     </div>
-    <% if (insight) { %>
+    <% if (!paket.premium) { %>
+      <div class="insight-empty">
+        Insight AI menganalisis omzet, produk terlaris, risiko stok, dan pola harian tokomu secara otomatis. Fitur ini tersedia di paket Premium.
+        <div style="margin-top:12px"><a class="btn btn-sm" href="/pengaturan/paket">Lihat paket Premium</a></div>
+      </div>
+    <% } else if (insight) { %>
       <% insight.insights.forEach(function (s, i) { %>
         <div class="insight-item" style="animation-delay:<%= (0.05 + i * 0.15).toFixed(2) %>s"><span class="insight-arrow">→</span><span><%= s %></span></div>
       <% }) %>

@@ -3,6 +3,11 @@
     <div class="store-tag">Toko Aktif</div>
     <div class="store-name"><%= toko.nama %></div>
     <div class="store-sub"><%= [toko.kategori_usaha, toko.kota].filter(Boolean).join(' · ') || 'Lengkapi profil toko' %></div>
+    <a class="plan-badge <%= paket.kode %>" href="/pengaturan/paket">
+      <% if (paket.masaCoba) { %>Masa coba Premium, sisa <%= paket.sisaHari %> hari
+      <% } else if (paket.premium) { %>Premium
+      <% } else { %>Paket Gratis · Upgrade<% } %>
+    </a>
   </div>
 
   <% if (section === 'dashboard') { %>
@@ -43,6 +48,12 @@
     <a class="nav-item <%= sub === 'profil' ? 'active' : '' %>" href="/pengaturan">Profil Toko</a>
     <a class="nav-item <%= sub === 'pembayaran' ? 'active' : '' %>" href="/pengaturan/pembayaran">Metode Pembayaran</a>
     <a class="nav-item <%= sub === 'pengiriman' ? 'active' : '' %>" href="/pengaturan/pengiriman">Pengiriman</a>
+    <a class="nav-item <%= sub === 'paket' ? 'active' : '' %>" href="/pengaturan/paket">Paket &amp; Langganan</a>
+  </div>
+  <% } else if (section === 'admin') { %>
+  <div class="nav-section">
+    <div class="nav-section-label">Admin</div>
+    <a class="nav-item active" href="/admin">Kelola Toko</a>
   </div>
   <% } %>
 </aside>

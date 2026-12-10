@@ -2,7 +2,7 @@
 
 Aplikasi web untuk UMKM: kelola katalog, pesanan, dan stok, lalu tanya kondisi toko ke asisten AI yang menjawab **dari data toko sendiri**, bukan dari tebakan model.
 
-**Stack:** Node.js · Express · EJS · PostgreSQL · Groq API (LLM)
+**Stack:** Node.js · Express · EJS · PostgreSQL · Groq API (LLM, model `openai/gpt-oss-120b`)
 
 ## Fitur
 
@@ -10,7 +10,7 @@ Aplikasi web untuk UMKM: kelola katalog, pesanan, dan stok, lalu tanya kondisi t
 |---|---|
 | Dashboard | Omzet 14 hari + perbandingan periode sebelumnya, pesanan baru, unit terjual, produk terlaris, peringatan stok |
 | Katalog | CRUD produk & kategori, filter, pencarian, filter stok menipis, caption promosi AI per produk |
-| Pesanan | Buat pesanan multi-item (stok otomatis berkurang), alur status baru → diproses → dikirim → selesai, pembatalan mengembalikan stok, export CSV |
+| Pesanan | Tempel chat WhatsApp/DM lalu AI mengisi formulir pesanan; buat pesanan multi-item (stok otomatis berkurang), alur status baru → diproses → dikirim → selesai, pembatalan mengembalikan stok, export CSV |
 | Analitik AI | Insight otomatis, prediksi stok habis, tren mingguan per produk, kinerja per kategori |
 | Asisten AI | Chat yang memanggil fungsi database (tool calling) untuk menjawab soal stok, omzet, pesanan, dan produk terlaris |
 | Pengaturan | Profil toko, ambang stok menipis, metode pembayaran, pengiriman |
@@ -28,7 +28,7 @@ src/
   controllers/   terima request, validasi input, panggil service, render/JSON
   services/      logika bisnis & query SQL
   services/ai/   seluruh integrasi LLM terisolasi di sini
-    groqClient.js     satu-satunya file yang tahu soal provider
+    groqClient.js     satu-satunya file yang tahu soal provider LLM
     tools.js          fungsi database yang boleh dipanggil model
     chatService.js    loop tool calling
     insightService.js insight dari data agregat → JSON tervalidasi → disimpan
@@ -76,7 +76,7 @@ npm run dev
 ```
 
 Buka `http://localhost:3000`, login `demo@tokoai.id` dengan password dari `SEED_PASSWORD`.
-Tanpa `GROQ_API_KEY`, aplikasi tetap berjalan; fitur AI menampilkan pesan bahwa AI belum aktif.
+Tanpa API key AI, aplikasi tetap berjalan; fitur AI menampilkan pesan bahwa AI belum aktif.
 
 ### Tes
 
@@ -86,12 +86,14 @@ npm run test:smoke    # server harus sedang berjalan; set BASE_URL bila port buk
 
 Mencakup login, CSRF, semua halaman, CRUD produk, pembuatan & pembatalan pesanan (stok berkurang lalu kembali), transisi status tidak valid, export CSV, API chat, dan isolasi data antar toko.
 
-## Deploy (Render)
+## Deploy (Vercel + Neon)
 
-1. Buat PostgreSQL di Render, salin *Internal Database URL*.
-2. Buat Web Service dari repo ini: build `npm install`, start `npm start`.
-3. Environment: `NODE_ENV=production`, `DATABASE_URL`, `DATABASE_SSL=true`, `SESSION_SECRET`, `GROQ_API_KEY`, `SEED_PASSWORD`.
-4. Jalankan sekali dari Shell Render: `npm run db:init && npm run db:seed`.
+1. Buat database di Neon (region AWS US East), salin connection string versi pooled.
+2. Isi database dari laptop: set `DATABASE_URL` (Neon) dan `DATABASE_SSL=true`, lalu `npm run db:init && npm run db:seed`.
+3. Push repo ke GitHub, lalu import di Vercel dengan Framework Preset **Other**.
+4. Environment variables: `NODE_ENV=production`, `DATABASE_URL`, `DATABASE_SSL=true`, `SESSION_SECRET`, `GROQ_API_KEY`, `GROQ_MODEL`, `SEED_PASSWORD`.
+
+`api/index.js` meneruskan semua request ke `app.js`; `vercel.json` mengarahkan semua URL ke sana dan menyertakan folder `views` dan `public` ke dalam bundle function.
 
 ## Pengembangan berikutnya
 

@@ -1,3 +1,4 @@
+// Validasi input form yang ringan. Mengembalikan { data, errors }.
 function teks(v, { wajib = false, maks = 200, label = 'Field' } = {}, errors) {
   const s = typeof v === 'string' ? v.trim() : '';
   if (wajib && !s) errors.push(`${label} wajib diisi.`);

@@ -23,7 +23,7 @@ async function list(tokoId, status) {
   let filter = '';
   if (status && STATUS.includes(status)) { params.push(status); filter = 'AND p.status = $2'; }
   const { rows } = await query(
-    `SELECT p.id, p.kode, p.nama_pelanggan, p.kontak, p.total, p.status, p.created_at,
+    `SELECT p.id, p.kode, p.nama_pelanggan, p.kontak, p.catatan, p.total, p.status, p.created_at,
             string_agg(i.nama_produk || CASE WHEN i.qty > 1 THEN ' x' || i.qty ELSE '' END, ', ' ORDER BY i.id) AS produk
        FROM pesanan p JOIN pesanan_item i ON i.pesanan_id = p.id
       WHERE p.toko_id = $1 ${filter}
@@ -43,7 +43,13 @@ async function hitungPerStatus(tokoId) {
   hasil.semua = rows.reduce((s, r) => s + r.n, 0);
   return hasil;
 }
-async function create(tokoId, { namaPelanggan, kontak, items }) {
+
+/**
+ * items: [{ produkId, qty }]
+ * Stok dikunci (FOR UPDATE) lalu dikurangi dalam satu transaksi, jadi dua pesanan
+ * bersamaan tidak bisa menjual stok yang sama.
+ */
+async function create(tokoId, { namaPelanggan, kontak, catatan, items }) {
   const gabung = new Map();
   for (const it of items) {
     const qty = Number(it.qty);
@@ -76,8 +82,8 @@ async function create(tokoId, { namaPelanggan, kontak, items }) {
     );
     const kode = `TK-${seq.n}`;
     const { rows: [pesanan] } = await c.query(
-      `INSERT INTO pesanan (toko_id, kode, nama_pelanggan, kontak, total) VALUES ($1,$2,$3,$4,$5) RETURNING id, kode`,
-      [tokoId, kode, namaPelanggan, kontak || null, total]
+      `INSERT INTO pesanan (toko_id, kode, nama_pelanggan, kontak, catatan, total) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, kode`,
+      [tokoId, kode, namaPelanggan, kontak || null, catatan || null, total]
     );
 
     for (const p of produk) {

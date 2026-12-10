@@ -3,6 +3,7 @@ const tokoService = require('../services/tokoService');
 const captionService = require('../services/ai/captionService');
 const llm = require('../services/ai/groqClient');
 const validate = require('../utils/validate');
+const paketService = require('../services/paketService');
 
 exports.index = async (req, res) => {
   const menipis = req.query.filter === 'menipis';
@@ -41,6 +42,13 @@ exports.create = async (req, res) => {
     req.flash('error', errors.join(' '));
     return res.redirect('/produk');
   }
+  try {
+    await paketService.cekBatasProduk(req.toko);
+  } catch (err) {
+    if (!(err instanceof paketService.PaketError)) throw err;
+    req.flash('error', err.message);
+    return res.redirect('/pengaturan/paket');
+  }
   await produkService.create(req.toko.id, data);
   req.flash('ok', `Produk "${data.nama}" ditambahkan.`);
   res.redirect('/produk');
@@ -60,10 +68,16 @@ exports.remove = async (req, res) => {
   res.redirect('/produk');
 };
 
-
+// JSON: dipanggil lewat fetch dari tombol "Buat caption AI".
 exports.caption = async (req, res) => {
+  try {
+    paketService.wajibPremium(req.toko, 'Caption AI');
+  } catch (err) {
+    return res.status(err.status).json({ error: err.message, upgrade: true });
+  }
   const produk = await produkService.get(req.toko.id, Number(req.params.id));
   if (!produk) return res.status(404).json({ error: 'Produk tidak ditemukan.' });
   const captions = await captionService.generate(req.toko, produk);
+  await paketService.catatPakai(req.toko.id, 'caption');
   res.json({ captions });
 };

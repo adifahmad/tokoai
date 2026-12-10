@@ -2,6 +2,7 @@ const analitik = require('../services/analitikService');
 const insightService = require('../services/ai/insightService');
 const captionService = require('../services/ai/captionService');
 const llm = require('../services/ai/groqClient');
+const paketService = require('../services/paketService');
 
 exports.insight = async (req, res) => {
   const tokoId = req.toko.id;
@@ -18,7 +19,9 @@ exports.insight = async (req, res) => {
 
 exports.refreshInsight = async (req, res) => {
   try {
+    paketService.wajibPremium(req.toko, 'Insight AI');
     await insightService.generate(req.toko.id);
+    await paketService.catatPakai(req.toko.id, 'insight');
     req.flash('ok', 'Insight baru berhasil dibuat dari data terbaru.');
   } catch (err) {
     if (!err.expose) console.error('[insight]', err.message);

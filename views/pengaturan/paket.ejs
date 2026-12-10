@@ -1,0 +1,77 @@
+<%- include('../partials/head') %>
+<div class="content-header"><div><h2>Paket &amp; Langganan</h2><p>Status paket tokomu dan cara upgrade ke Premium</p></div></div>
+<div class="content-scroll">
+
+  <section class="plan-status <%= paket.kode %>">
+    <div>
+      <p class="plan-status-label">Paket saat ini</p>
+      <h3><%= paket.nama %><% if (paket.masaCoba) { %> (masa coba)<% } %></h3>
+      <p class="plan-status-sub">
+        <% if (paket.sumber === 'demo') { %>Akun demo, semua fitur terbuka.
+        <% } else if (paket.premium) { %>Aktif sampai <%= paket.sampai.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) %>, sisa <%= paket.sisaHari %> hari. Setelah itu toko kembali ke paket Gratis dan datanya tetap aman.
+        <% } else { %>Fitur dasar gratis selamanya. Upgrade untuk AI tanpa batas, insight, dan caption promosi.<% } %>
+      </p>
+    </div>
+    <div class="plan-usage">
+      <div>
+        <span>Pertanyaan AI hari ini</span>
+        <b><%= pemakaian.chat %> / <%= paket.batas.chatPerHari %></b>
+        <div class="top-track"><div class="top-fill" style="width:<%= Math.min(100, Math.round(pemakaian.chat / paket.batas.chatPerHari * 100)) %>%"></div></div>
+      </div>
+      <div>
+        <span>Isi otomatis dari chat hari ini</span>
+        <b><%= pemakaian.ekstrak %> / <%= paket.batas.ekstrakPerHari %></b>
+        <div class="top-track"><div class="top-fill" style="width:<%= Math.min(100, Math.round(pemakaian.ekstrak / paket.batas.ekstrakPerHari * 100)) %>%"></div></div>
+      </div>
+      <div>
+        <span>Produk</span>
+        <b><%= pemakaian.produk %><%= paket.batas.maksProduk ? ' / ' + paket.batas.maksProduk : '' %></b>
+        <% if (paket.batas.maksProduk) { %><div class="top-track"><div class="top-fill" style="width:<%= Math.min(100, Math.round(pemakaian.produk / paket.batas.maksProduk * 100)) %>%"></div></div><% } %>
+      </div>
+    </div>
+  </section>
+
+  <section class="plan-compare">
+    <div class="plan-card">
+      <h4>Gratis</h4>
+      <p class="plan-price">Rp0</p>
+      <ul>
+        <li>Catat pesanan &amp; stok otomatis</li>
+        <li>Dashboard omzet &amp; prediksi stok</li>
+        <li>Maksimal <%= BATAS.gratis.maksProduk %> produk</li>
+        <li><%= BATAS.gratis.chatPerHari %> pertanyaan AI per hari</li>
+        <li>Isi pesanan otomatis dari chat <%= BATAS.gratis.ekstrakPerHari %>x per hari</li>
+      </ul>
+    </div>
+    <div class="plan-card featured">
+      <h4>Premium</h4>
+      <p class="plan-price"><%= fmt.rupiah(harga) %><small>/bulan</small></p>
+      <ul>
+        <li>Semua fitur Gratis</li>
+        <li>Produk tanpa batas</li>
+        <li>Tanya asisten AI hingga <%= BATAS.premium.chatPerHari %> kali per hari</li>
+        <li>Isi pesanan otomatis dari chat hingga <%= BATAS.premium.ekstrakPerHari %>x per hari</li>
+        <li>Insight AI otomatis</li>
+        <li>Caption promosi Instagram</li>
+      </ul>
+    </div>
+  </section>
+
+  <% if (paket.sumber !== 'demo') { %>
+  <section class="settings-card plan-howto">
+    <h4><%= paket.premium && !paket.masaCoba ? 'Perpanjang Premium' : 'Cara upgrade ke Premium' %></h4>
+    <ol>
+      <li>Bayar <b><%= fmt.rupiah(harga) %></b> untuk 1 bulan<%= infoPembayaran ? ':' : '.' %>
+        <% if (infoPembayaran) { %><div class="plan-payinfo"><%= infoPembayaran %></div><% } %></li>
+      <li>Kirim bukti pembayaran lewat WhatsApp. Sertakan nama toko: <b><%= toko.nama %></b> (ID <%= toko.id %>).</li>
+      <li>Premium aktif setelah pembayaran dicek, biasanya di hari yang sama.</li>
+    </ol>
+    <% if (linkWa) { %>
+      <a class="btn btn-primary" href="<%= linkWa %>" target="_blank" rel="noopener">Konfirmasi lewat WhatsApp</a>
+    <% } else { %>
+      <p class="hint">Kontak pembayaran belum diatur. Isi WA_ADMIN dan INFO_PEMBAYARAN di environment variables.</p>
+    <% } %>
+  </section>
+  <% } %>
+</div>
+<%- include('../partials/foot') %>

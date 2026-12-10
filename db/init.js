@@ -1,3 +1,4 @@
+// Menjalankan db/schema.sql. Aman dijalankan berulang (IF NOT EXISTS).
 const fs = require('fs');
 const path = require('path');
 const { pool } = require('../src/config/db');
