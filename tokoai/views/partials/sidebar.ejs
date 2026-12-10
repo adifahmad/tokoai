@@ -1,0 +1,60 @@
+<aside class="sidebar">
+  <div class="sidebar-store">
+    <div class="store-tag">Toko Aktif</div>
+    <div class="store-name"><%= toko.nama %></div>
+    <div class="store-sub"><%= [toko.kategori_usaha, toko.kota].filter(Boolean).join(' · ') || 'Lengkapi profil toko' %></div>
+    <a class="plan-badge <%= paket.kode %>" href="/pengaturan/paket">
+      <% if (paket.masaCoba) { %>Masa coba Premium, sisa <%= paket.sisaHari %> hari
+      <% } else if (paket.premium) { %>Premium
+      <% } else { %>Paket Gratis · Upgrade<% } %>
+    </a>
+  </div>
+
+  <% if (section === 'dashboard') { %>
+  <div class="nav-section">
+    <div class="nav-section-label">Ringkasan</div>
+    <a class="nav-item <%= sub === 'beranda' ? 'active' : '' %>" href="/">Beranda</a>
+    <a class="nav-item <%= sub === 'aktivitas' ? 'active' : '' %>" href="/aktivitas">Aktivitas Terbaru</a>
+  </div>
+  <% } else if (section === 'katalog') { %>
+  <div class="nav-section">
+    <div class="nav-section-label">Produk</div>
+    <a class="nav-item <%= sub === 'semua' ? 'active' : '' %>" href="/produk">Semua Produk</a>
+    <a class="nav-item <%= sub === 'impor' ? 'active' : '' %>" href="/produk/impor">Tambah Banyak</a>
+    <a class="nav-item <%= sub === 'kategori' ? 'active' : '' %>" href="/produk/kategori">Kategori</a>
+    <a class="nav-item <%= sub === 'menipis' ? 'active' : '' %>" href="/produk?filter=menipis">Stok Menipis
+      <% if (nav.menipis) { %><span class="nav-badge"><%= nav.menipis %></span><% } %></a>
+  </div>
+  <% } else if (section === 'pesanan') { %>
+  <div class="nav-section">
+    <div class="nav-section-label">Pesanan</div>
+    <a class="nav-item <%= sub === 'semua' ? 'active' : '' %>" href="/pesanan">Semua Pesanan</a>
+    <a class="nav-item <%= sub === 'baru' ? 'active' : '' %>" href="/pesanan?status=baru">Baru
+      <% if (nav.baru) { %><span class="nav-badge"><%= nav.baru %></span><% } %></a>
+    <a class="nav-item <%= sub === 'diproses' ? 'active' : '' %>" href="/pesanan?status=diproses">Diproses</a>
+    <a class="nav-item <%= sub === 'dikirim' ? 'active' : '' %>" href="/pesanan?status=dikirim">Dikirim</a>
+    <a class="nav-item <%= sub === 'selesai' ? 'active' : '' %>" href="/pesanan?status=selesai">Selesai
+      <% if (nav.selesai) { %><span class="nav-badge ok"><%= nav.selesai %></span><% } %></a>
+  </div>
+  <% } else if (section === 'analitik') { %>
+  <div class="nav-section">
+    <div class="nav-section-label">Analitik</div>
+    <a class="nav-item <%= sub === 'insight' ? 'active' : '' %>" href="/analitik">Insight Otomatis</a>
+    <a class="nav-item <%= sub === 'prediksi' ? 'active' : '' %>" href="/analitik/prediksi">Prediksi Stok</a>
+    <a class="nav-item <%= sub === 'tren' ? 'active' : '' %>" href="/analitik/tren">Tren Produk</a>
+  </div>
+  <% } else if (section === 'pengaturan') { %>
+  <div class="nav-section">
+    <div class="nav-section-label">Pengaturan</div>
+    <a class="nav-item <%= sub === 'profil' ? 'active' : '' %>" href="/pengaturan">Profil Toko</a>
+    <a class="nav-item <%= sub === 'pembayaran' ? 'active' : '' %>" href="/pengaturan/pembayaran">Metode Pembayaran</a>
+    <a class="nav-item <%= sub === 'pengiriman' ? 'active' : '' %>" href="/pengaturan/pengiriman">Pengiriman</a>
+    <a class="nav-item <%= sub === 'paket' ? 'active' : '' %>" href="/pengaturan/paket">Paket &amp; Langganan</a>
+  </div>
+  <% } else if (section === 'admin') { %>
+  <div class="nav-section">
+    <div class="nav-section-label">Admin</div>
+    <a class="nav-item active" href="/admin">Kelola Toko</a>
+  </div>
+  <% } %>
+</aside>

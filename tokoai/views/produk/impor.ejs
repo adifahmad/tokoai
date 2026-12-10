@@ -1,0 +1,58 @@
+<%- include('../partials/head') %>
+<div class="content-header">
+  <div><h2>Tambah Banyak Produk</h2><p>Tempel daftar produkmu, cek hasilnya, lalu simpan sekaligus</p></div>
+  <div class="header-actions"><a class="btn" href="/produk">Kembali ke katalog</a></div>
+</div>
+<div class="content-scroll" id="impor" data-sisa="<%= sisaSlot === null ? '' : sisaSlot %>" data-maks="<%= maks %>">
+
+  <section class="panel" id="impor-langkah1">
+    <div class="panel-title">Tempel daftar produk</div>
+    <div class="impor-cara">
+      <div>
+        <b>Dari Excel / Google Sheets</b>
+        <p>Blok kolom Nama, Harga, Stok, Kategori (boleh dengan baris judul), salin, lalu tempel di bawah. <a href="/produk/template.csv">Unduh contoh template</a></p>
+      </div>
+      <div>
+        <b>Dari katalog WhatsApp / catatan</b>
+        <p><% if (aiAktif) { %>Tempel teks apa adanya, misalnya "Kaos polos hitam 75rb ready 20". AI yang merapikan, memakai 1 kuota isi otomatis.<% } else { %>Fitur baca teks bebas aktif setelah <code>GROQ_API_KEY</code> diisi. Untuk sekarang pakai format tabel.<% } %></p>
+      </div>
+    </div>
+    <textarea id="impor-teks" rows="9" maxlength="20000" placeholder="Nama	Harga	Stok	Kategori
+Kaos Polos Hitam	75000	20	Pakaian
+Tote Bag Kanvas	45.000	12	Tas
+
+atau:
+
+Kaos polos hitam 75rb ready 20
+Tote bag kanvas 45rb sisa 12"></textarea>
+    <div class="paste-actions">
+      <button class="btn btn-primary" type="button" id="btn-impor-baca">Baca daftar</button>
+      <label class="btn btn-ghost btn-sm" for="impor-file">atau pilih file CSV</label>
+      <input type="file" id="impor-file" accept=".csv,.tsv,.txt,text/csv" hidden>
+      <span class="hint" id="impor-status"></span>
+    </div>
+    <% if (sisaSlot !== null) { %>
+      <p class="hint" style="margin-top:10px">Paket Gratis: kamu masih bisa menambah <b><%= sisaSlot %></b> produk. <a href="/pengaturan/paket">Premium tanpa batas</a></p>
+    <% } %>
+  </section>
+
+  <section class="panel" id="impor-langkah2" hidden>
+    <div class="panel-title">Cek sebelum disimpan <span class="hint" id="impor-ringkas"></span></div>
+    <p class="hint" style="margin:-6px 0 12px">Ubah langsung di tabel kalau ada yang keliru. Produk yang namanya sudah ada di katalog tidak dicentang supaya tidak dobel.</p>
+    <div style="overflow-x:auto">
+      <table class="data-table responsive impor-tabel">
+        <thead><tr><th><input type="checkbox" id="impor-semua" aria-label="Pilih semua" checked></th><th>Nama produk</th><th>Harga (Rp)</th><th>Stok</th><th>Kategori</th></tr></thead>
+        <tbody id="impor-baris"></tbody>
+      </table>
+    </div>
+    <datalist id="impor-kategori">
+      <% kategori.forEach(function (k) { %><option value="<%= k.nama %>"><% }) %>
+    </datalist>
+    <div class="impor-foot">
+      <button class="btn" type="button" id="btn-impor-ulang">Ubah teks</button>
+      <span class="paste-info warn" id="impor-error" hidden></span>
+      <button class="btn btn-primary" type="button" id="btn-impor-simpan">Simpan produk</button>
+    </div>
+  </section>
+</div>
+<%- include('../partials/foot') %>

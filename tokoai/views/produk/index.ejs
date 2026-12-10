@@ -1,0 +1,100 @@
+<%- include('../partials/head') %>
+<div class="content-header">
+  <div><h2><%= menipis ? 'Stok Menipis' : 'Katalog Produk' %></h2>
+    <p><%= produk.length %> produk<%= menipis ? ' dengan stok ≤ ' + toko.ambang_stok + ' unit' : ' · ' + kategori.length + ' kategori' %></p></div>
+  <div class="header-actions">
+    <div class="search-box">
+      <form method="get" action="/produk">🔍
+        <% if (kategoriId) { %><input type="hidden" name="kategori" value="<%= kategoriId %>"><% } %>
+        <input name="cari" value="<%= cari %>" placeholder="Cari produk...">
+      </form>
+    </div>
+    <a class="btn" href="/produk/impor">Tambah banyak</a>
+    <button class="btn btn-primary" type="button" data-open-produk>+ Tambah Produk</button>
+  </div>
+</div>
+<div class="content-scroll">
+  <% if (!menipis) { %>
+  <div class="category-filters">
+    <a class="cat-chip <%= !kategoriId ? 'active' : '' %>" href="/produk">Semua</a>
+    <% kategori.forEach(function (k) { %>
+      <a class="cat-chip <%= kategoriId === k.id ? 'active' : '' %>" href="/produk?kategori=<%= k.id %>"><%= k.nama %></a>
+    <% }) %>
+  </div>
+  <% } %>
+
+  <% if (!produk.length) { %>
+    <div class="empty-state">
+      <strong><%= cari ? 'Produk tidak ditemukan' : menipis ? 'Semua stok aman' : 'Belum ada produk' %></strong>
+      <%= cari ? 'Coba kata kunci lain.' : menipis ? 'Tidak ada produk dengan stok di bawah ambang.' : 'Tambahkan produk pertama supaya dashboard dan asisten AI punya data.' %>
+      <% if (!cari && !menipis) { %><br>
+        <a class="btn btn-primary" href="/produk/impor">Tempel daftar produk</a>
+        <button class="btn" type="button" data-open-produk>Tambah satu per satu</button>
+        <div class="hint" style="margin-top:10px">Punya daftar di Excel, Google Sheets, atau katalog WhatsApp? Tempel sekaligus, tidak perlu input satu-satu.</div>
+      <% } %>
+    </div>
+  <% } %>
+
+  <div class="product-grid">
+    <% produk.forEach(function (p) { %>
+      <div class="product-card" role="button" tabindex="0" data-produk='<%= JSON.stringify({ id: p.id, nama: p.nama, harga: Number(p.harga), stok: p.stok, kategori_id: p.kategori_id, deskripsi: p.deskripsi || "" }) %>'>
+        <div class="product-img" style="background:linear-gradient(135deg, <%= p.warna %>, <%= p.warna %>cc)">
+          <div class="product-cat-tag"><%= p.kategori || 'Tanpa kategori' %></div>
+          <%= p.nama.split(' ').slice(0, 2).join(' ') %>
+        </div>
+        <div class="product-body">
+          <div class="product-name"><%= p.nama %></div>
+          <div class="product-price"><%= fmt.rupiah(p.harga) %></div>
+          <div class="product-stock-row">
+            <% if (p.stok === 0) { %><span class="stock-pill out">Habis</span>
+            <% } else if (p.stok <= toko.ambang_stok) { %><span class="stock-pill low">Sisa <%= p.stok %></span>
+            <% } else { %><span class="stock-pill ok">Stok <%= p.stok %></span><% } %>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+</div>
+
+<!-- MODAL tambah / edit produk -->
+<div class="modal-overlay" id="modal-produk">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="mp-judul">Tambah Produk Baru</h3><button class="modal-close" type="button" data-close>✕</button></div>
+    <form method="post" action="/produk" id="form-produk">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="modal-body">
+        <div class="form-row"><label for="np-nama">Nama Produk</label><input id="np-nama" name="nama" required maxlength="160" placeholder="Contoh: Batik Tulis Parang"></div>
+        <div class="form-grid-2">
+          <div class="form-row"><label for="np-kat">Kategori</label>
+            <select id="np-kat" name="kategori_id">
+              <option value="">Tanpa kategori</option>
+              <% kategori.forEach(function (k) { %><option value="<%= k.id %>"><%= k.nama %></option><% }) %>
+            </select>
+          </div>
+          <div class="form-row"><label for="np-harga">Harga (Rp)</label><input id="np-harga" name="harga" type="number" min="0" required placeholder="250000"></div>
+        </div>
+        <div class="form-row"><label for="np-stok">Stok</label><input id="np-stok" name="stok" type="number" min="0" value="0"></div>
+        <div class="form-row"><label for="np-desc">Deskripsi</label><textarea id="np-desc" name="deskripsi" rows="3" maxlength="2000" placeholder="Bahan, ukuran, keunikan produk..."></textarea>
+          <div class="hint">Deskripsi yang detail membuat caption AI lebih akurat.</div></div>
+
+        <div id="mp-ai" hidden>
+          <div class="ai-suggest-box">✨ <div>
+            <% if (!paket.premium) { %>Caption promosi Instagram otomatis tersedia di paket Premium.
+              <div style="margin-top:8px"><a class="btn btn-sm" href="/pengaturan/paket">Lihat paket Premium</a></div>
+            <% } else if (aiAktif) { %>Buat 2 draf caption promosi Instagram dari data produk ini.
+              <div style="margin-top:8px"><button class="btn btn-sm" type="button" id="btn-caption">Buat caption AI</button></div>
+            <% } else { %>Fitur caption AI aktif setelah <code>GROQ_API_KEY</code> diisi di .env.<% } %>
+          </div></div>
+          <div class="caption-list" id="caption-hasil"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-danger" type="button" id="btn-hapus" hidden style="margin-right:auto">Hapus</button>
+        <button class="btn" type="button" data-close>Batal</button>
+        <button class="btn btn-primary" type="submit">Simpan Produk</button>
+      </div>
+    </form>
+    <form method="post" id="form-hapus" hidden><input type="hidden" name="_csrf" value="<%= csrfToken %>"></form>
+  </div>
+</div>
+<%- include('../partials/foot') %>

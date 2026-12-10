@@ -1,0 +1,287 @@
+// Smoke test end-to-end terhadap server yang sedang berjalan.
+// Pakai: BASE_URL=http://localhost:3000 npm run test:smoke  (setelah db:init + db:seed)
+require('dotenv').config({ quiet: true });
+const assert = require('assert/strict');
+
+const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
+const PASSWORD = process.env.SEED_PASSWORD || 'demo12345';
+
+function klien() {
+  let cookie = '';
+  async function req(path, { method = 'GET', form, json, headers = {} } = {}) {
+    const h = { ...headers, cookie };
+    let body;
+    if (form) { h['content-type'] = 'application/x-www-form-urlencoded'; body = new URLSearchParams(form).toString(); }
+    if (json) { h['content-type'] = 'application/json'; body = JSON.stringify(json); }
+    const res = await fetch(BASE + path, { method, headers: h, body, redirect: 'manual' });
+    const sc = res.headers.get('set-cookie');
+    if (sc) cookie = sc.split(';')[0];
+    return { status: res.status, location: res.headers.get('location'), text: await res.text(), headers: res.headers };
+  }
+  async function token(path = '/login') {
+    const r = await req(path);
+    const m = r.text.match(/name="(?:_csrf|csrf-token)" (?:value|content)="([a-f0-9]+)"/);
+    assert.ok(m, 'token CSRF tidak ditemukan di ' + path);
+    return m[1];
+  }
+  return { req, token };
+}
+
+const hasil = [];
+async function uji(nama, fn) {
+  try { await fn(); hasil.push(['✔', nama]); } catch (e) { hasil.push(['✘', nama + ' → ' + e.message]); }
+}
+
+(async () => {
+  const a = klien();
+  let csrf;
+
+  await uji('halaman terlindungi redirect ke /login', async () => {
+    const r = await a.req('/produk');
+    assert.equal(r.status, 302); assert.equal(r.location, '/login');
+  });
+
+  await uji('POST tanpa token CSRF ditolak (403)', async () => {
+    const r = await a.req('/login', { method: 'POST', form: { email: 'demo@tokoai.id', password: PASSWORD } });
+    assert.equal(r.status, 403);
+  });
+
+  await uji('login salah ditolak', async () => {
+    csrf = await a.token();
+    const r = await a.req('/login', { method: 'POST', form: { _csrf: csrf, email: 'demo@tokoai.id', password: 'salah123' } });
+    assert.equal(r.status, 401);
+  });
+
+  await uji('login akun demo berhasil', async () => {
+    csrf = await a.token();
+    const r = await a.req('/login', { method: 'POST', form: { _csrf: csrf, email: 'demo@tokoai.id', password: PASSWORD } });
+    assert.equal(r.status, 302); assert.equal(r.location, '/');
+    csrf = await a.token('/'); // ID sesi berganti setelah login, token ikut baru
+  });
+
+  for (const p of ['/', '/aktivitas', '/produk', '/produk?filter=menipis', '/produk/kategori', '/pesanan', '/pesanan?status=baru',
+    '/analitik', '/analitik/prediksi', '/analitik/tren', '/pengaturan', '/pengaturan/pembayaran', '/pengaturan/pengiriman']) {
+    await uji(`GET ${p} → 200`, async () => {
+      const r = await a.req(p);
+      assert.equal(r.status, 200, r.text.slice(0, 200));
+      assert.ok(!/NaN|undefined/.test(r.text.replace(/<script[\s\S]*?<\/script>/g, '')), 'ada NaN/undefined di halaman');
+    });
+  }
+
+  let produkId;
+  await uji('tambah produk', async () => {
+    const r = await a.req('/produk', { method: 'POST', form: { _csrf: csrf, nama: 'Produk Uji Smoke', harga: '100000', stok: '4', kategori_id: '' } });
+    assert.equal(r.status, 302);
+    const page = await a.req('/produk?cari=Smoke');
+    const m = page.text.match(/&#34;id&#34;:(\d+),&#34;nama&#34;:&#34;Produk Uji Smoke/);
+    assert.ok(m, 'produk baru tidak muncul'); produkId = m[1];
+  });
+
+  await uji('validasi: harga kosong ditolak', async () => {
+    await a.req('/produk', { method: 'POST', form: { _csrf: csrf, nama: 'Tanpa Harga', harga: '' } });
+    const page = await a.req('/produk?cari=Tanpa%20Harga');
+    assert.ok(!page.text.includes('Tanpa Harga</div>'));
+  });
+
+  let pesananId;
+  await uji('buat pesanan mengurangi stok', async () => {
+    const r = await a.req('/pesanan', { method: 'POST', form: { _csrf: csrf, nama_pelanggan: 'Pelanggan Uji', produk_id: produkId, qty: '3' } });
+    assert.equal(r.status, 302);
+    const page = await a.req('/produk?cari=Smoke');
+    assert.match(page.text, /Sisa 1</);
+    const list = await a.req('/pesanan?status=baru');
+    const m = list.text.match(/action="\/pesanan\/(\d+)\/status"[\s\S]*?Pelanggan Uji|Pelanggan Uji[\s\S]*?action="\/pesanan\/(\d+)\/status"/);
+    assert.ok(m, 'pesanan tidak muncul'); pesananId = m[1] || m[2];
+  });
+
+  await uji('pesanan melebihi stok ditolak', async () => {
+    await a.req('/pesanan', { method: 'POST', form: { _csrf: csrf, nama_pelanggan: 'Rakus', produk_id: produkId, qty: '5' } });
+    const page = await a.req('/pesanan');
+    assert.ok(!page.text.includes('Rakus'));
+  });
+
+  await uji('transisi status tidak valid ditolak (baru → selesai)', async () => {
+    await a.req(`/pesanan/${pesananId}/status`, { method: 'POST', form: { _csrf: csrf, status: 'selesai' } });
+    const page = await a.req('/pesanan?status=selesai');
+    assert.ok(!page.text.includes('Pelanggan Uji'));
+  });
+
+  await uji('batalkan pesanan mengembalikan stok', async () => {
+    await a.req(`/pesanan/${pesananId}/status`, { method: 'POST', form: { _csrf: csrf, status: 'batal' } });
+    const page = await a.req('/produk?cari=Smoke');
+    assert.match(page.text, /Sisa 4</);
+  });
+
+  await uji('export CSV', async () => {
+    const r = await a.req('/pesanan/export');
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /text\/csv/);
+    assert.match(r.text, /Order ID/);
+  });
+
+  await uji('API chat tanpa token CSRF ditolak', async () => {
+    const r = await a.req('/api/chat', { method: 'POST', json: { pesan: 'halo' } });
+    assert.equal(r.status, 403);
+  });
+
+  await uji('API chat menjawab (atau 503 jika GROQ_API_KEY kosong)', async () => {
+    const r = await a.req('/api/chat', { method: 'POST', json: { pesan: 'stok apa yang menipis?' }, headers: { 'x-csrf-token': csrf } });
+    if (process.env.GROQ_API_KEY) { assert.equal(r.status, 200); assert.ok(JSON.parse(r.text).balasan); }
+    else assert.equal(r.status, 503);
+  });
+
+  // Isolasi antar toko: user lain tidak boleh mengubah/menghapus produk toko demo.
+  await uji('isolasi data antar toko', async () => {
+    const b = klien();
+    const t = await b.token('/register');
+    const email = `uji${Date.now()}@contoh.id`;
+    const r = await b.req('/register', { method: 'POST', form: { _csrf: t, nama: 'Penguji', namaToko: 'Toko Penguji', email, password: 'rahasia123' } });
+    assert.equal(r.status, 302);
+    const t2 = await b.token('/produk');
+    await b.req(`/produk/${produkId}`, { method: 'POST', form: { _csrf: t2, nama: 'DIBAJAK', harga: '1', stok: '0' } });
+    await b.req(`/produk/${produkId}/hapus`, { method: 'POST', form: { _csrf: t2 } });
+    const own = await b.req('/produk');
+    assert.ok(!own.text.includes('Produk Uji Smoke'), 'produk toko lain terlihat');
+    const page = await a.req('/produk?cari=Smoke');
+    assert.ok(page.text.includes('Produk Uji Smoke') && !page.text.includes('DIBAJAK'), 'produk toko demo berubah');
+  });
+
+  await uji('isi otomatis dari chat: validasi & tanpa key AI', async () => {
+    const pendek = await a.req('/api/pesanan/ekstrak', { method: 'POST', json: { teks: 'hi' }, headers: { 'x-csrf-token': csrf } });
+    assert.equal(pendek.status, 400);
+    const r = await a.req('/api/pesanan/ekstrak', { method: 'POST', json: { teks: 'pesan batik 2 a.n. Rina' }, headers: { 'x-csrf-token': csrf } });
+    if (process.env.GROQ_API_KEY) assert.equal(r.status, 200);
+    else assert.equal(r.status, 503);
+  });
+
+  await uji('catatan/alamat pesanan tersimpan', async () => {
+    const pid = (await (async () => { const pg = await a.req('/pesanan'); return pg.text.match(/<option value="(\d+)" data-harga/)[1]; })());
+    await a.req('/pesanan', { method: 'POST', form: { _csrf: csrf, nama_pelanggan: 'Uji Catatan', produk_id: pid, qty: '1', catatan: 'Jl. Uji No. 7' } });
+    const page = await a.req('/pesanan?status=baru');
+    assert.match(page.text, /Jl\. Uji No\. 7/);
+    const id = page.text.match(/action="\/pesanan\/(\d+)\/status"[\s\S]*?Uji Catatan|Uji Catatan[\s\S]*?action="\/pesanan\/(\d+)\/status"/);
+    if (id) await a.req(`/pesanan/${id[1] || id[2]}/status`, { method: 'POST', form: { _csrf: csrf, status: 'batal' } });
+  });
+
+  // ---------- Paket Gratis / Premium ----------
+  const { pool } = require('../src/config/db');
+  const c = klien();
+  const emailC = `paket${Date.now()}@contoh.id`;
+  let tokoC;
+  await uji('toko baru dapat masa coba Premium', async () => {
+    const t = await c.token('/register');
+    const r = await c.req('/register', { method: 'POST', form: { _csrf: t, nama: 'Uji Paket', namaToko: 'Toko Paket', email: emailC, password: 'rahasia123' } });
+    assert.equal(r.status, 302);
+    const page = await c.req('/pengaturan/paket');
+    assert.match(page.text, /masa coba/i);
+    tokoC = (await pool.query('SELECT t.id FROM toko t JOIN users u ON u.id = t.user_id WHERE u.email = $1', [emailC])).rows[0].id;
+  });
+
+  await uji('setelah masa coba habis, toko jadi Gratis', async () => {
+    await pool.query("UPDATE toko SET premium_sampai = now() - interval '1 day' WHERE id = $1", [tokoC]);
+    const page = await c.req('/pengaturan/paket');
+    assert.match(page.text, /<h3>Gratis<\/h3>/);
+  });
+
+  let csrfC;
+  await uji('kuota AI paket Gratis ditegakkan', async () => {
+    csrfC = await c.token('/pengaturan/paket');
+    await pool.query(
+      `INSERT INTO ai_pemakaian (toko_id, tanggal, jenis, jumlah) VALUES ($1, (now() AT TIME ZONE 'Asia/Jakarta')::date, 'chat', 5)
+       ON CONFLICT (toko_id, tanggal, jenis) DO UPDATE SET jumlah = 5`, [tokoC]);
+    const r = await c.req('/api/chat', { method: 'POST', json: { pesan: 'halo' }, headers: { 'x-csrf-token': csrfC } });
+    assert.equal(r.status, 403);
+    assert.equal(JSON.parse(r.text).upgrade, true);
+  });
+
+  await uji('caption AI terkunci di paket Gratis', async () => {
+    await c.req('/produk', { method: 'POST', form: { _csrf: csrfC, nama: 'Produk Paket', harga: '10000', stok: '1' } });
+    const pid = (await pool.query('SELECT id FROM produk WHERE toko_id = $1 LIMIT 1', [tokoC])).rows[0].id;
+    const r = await c.req(`/api/produk/${pid}/caption`, { method: 'POST', json: {}, headers: { 'x-csrf-token': csrfC } });
+    assert.equal(r.status, 403);
+  });
+
+  // ---------- Tambah banyak produk ----------
+  const jsonC = (path, body) => c.req(path, { method: 'POST', json: body, headers: { 'x-csrf-token': csrfC } });
+  await uji('halaman tambah banyak & template CSV tersedia', async () => {
+    const page = await c.req('/produk/impor');
+    assert.equal(page.status, 200); assert.match(page.text, /Tambah Banyak Produk/);
+    const csv = await c.req('/produk/template.csv');
+    assert.equal(csv.status, 200); assert.match(csv.headers.get('content-type'), /text\/csv/);
+  });
+
+  await uji('tempel tabel terbaca tanpa AI, nama dobel ditandai', async () => {
+    const r = await jsonC('/api/produk/baca', { teks: 'Nama\tHarga\tStok\tKategori\nKaos Impor\tRp75.000\t20\tPakaian Impor\nProduk Paket\t10000\t1\t' });
+    assert.equal(r.status, 200);
+    const d = JSON.parse(r.text);
+    assert.equal(d.sumber, 'tabel'); assert.equal(d.produk.length, 2);
+    assert.deepEqual([d.produk[0].harga, d.produk[0].sudahAda, d.produk[1].sudahAda], [75000, false, true]);
+  });
+
+  await uji('teks bebas tanpa key AI dijawab dengan arahan format', async () => {
+    const r = await jsonC('/api/produk/baca', { teks: 'kaos polos hitam 75rb ready 20' });
+    if (process.env.GROQ_API_KEY) assert.ok([200, 403].includes(r.status) || r.status === 422);
+    else { assert.equal(r.status, 422); assert.match(JSON.parse(r.text).error, /format tabel/); }
+  });
+
+  await uji('simpan banyak: validasi, kategori baru, milik toko sendiri', async () => {
+    const salah = await jsonC('/api/produk/simpan-banyak', { produk: [{ nama: 'Tanpa Harga', harga: null }] });
+    assert.equal(salah.status, 400);
+    const r = await jsonC('/api/produk/simpan-banyak', { produk: [
+      { nama: 'Kaos Impor', harga: 75000, stok: 20, kategori: 'Pakaian Impor' },
+      { nama: 'Topi Impor', harga: 30000, stok: 5, kategori: 'pakaian impor' },
+    ] });
+    assert.equal(r.status, 200); assert.equal(JSON.parse(r.text).jumlah, 2);
+    const { rows } = await pool.query(
+      `SELECT p.nama, k.nama AS kat FROM produk p JOIN kategori k ON k.id = p.kategori_id WHERE p.toko_id = $1 AND p.nama LIKE '%Impor' ORDER BY p.nama`, [tokoC]);
+    assert.equal(rows.length, 2); assert.equal(rows[0].kat, rows[1].kat); // satu kategori, tidak dobel
+  });
+
+  await uji('simpan banyak menolak melebihi sisa slot Gratis', async () => {
+    const banyak = Array.from({ length: 40 }, (_, i) => ({ nama: 'Massal ' + i, harga: 1000, stok: 1 }));
+    const r = await jsonC('/api/produk/simpan-banyak', { produk: banyak });
+    assert.equal(r.status, 403); assert.equal(JSON.parse(r.text).upgrade, true);
+    const { rows: [n] } = await pool.query(`SELECT COUNT(*)::int AS n FROM produk WHERE toko_id = $1 AND nama LIKE 'Massal %'`, [tokoC]);
+    assert.equal(n.n, 0);
+    await pool.query(`DELETE FROM produk WHERE toko_id = $1 AND nama LIKE '%Impor'`, [tokoC]);
+  });
+
+  await uji('batas 30 produk paket Gratis', async () => {
+    await pool.query(`INSERT INTO produk (toko_id, nama, harga, stok) SELECT $1, 'Isi ' || g, 1000, 1 FROM generate_series(1, 29) g`, [tokoC]);
+    const r = await c.req('/produk', { method: 'POST', form: { _csrf: csrfC, nama: 'Produk ke-31', harga: '1000', stok: '1' } });
+    assert.equal(r.location, '/pengaturan/paket');
+    const n = (await pool.query('SELECT COUNT(*)::int AS n FROM produk WHERE toko_id = $1', [tokoC])).rows[0].n;
+    assert.equal(n, 30);
+  });
+
+  await uji('halaman admin tertutup untuk pengguna biasa', async () => {
+    const r = await c.req('/admin');
+    assert.equal(r.status, 404);
+  });
+
+  if ((process.env.ADMIN_EMAILS || '').toLowerCase().includes('demo@tokoai.id')) {
+    await uji('admin mengaktifkan Premium, kuota ikut naik', async () => {
+      const page = await a.req('/admin');
+      assert.equal(page.status, 200);
+      const r = await a.req(`/admin/toko/${tokoC}/premium`, { method: 'POST', form: { _csrf: csrf, hari: '30' } });
+      assert.equal(r.status, 302);
+      const paket = await c.req('/pengaturan/paket');
+      assert.match(paket.text, /<h3>Premium<\/h3>/);
+      const chat = await c.req('/api/chat', { method: 'POST', json: { pesan: 'halo' }, headers: { 'x-csrf-token': csrfC } });
+      assert.notEqual(chat.status, 403);
+    });
+  }
+
+  await pool.query('DELETE FROM users WHERE email = $1', [emailC]);
+
+  await uji('hapus produk uji', async () => {
+    await a.req(`/produk/${produkId}/hapus`, { method: 'POST', form: { _csrf: csrf } });
+    const page = await a.req('/produk?cari=Smoke');
+    assert.ok(!page.text.includes('Produk Uji Smoke</div>'));
+  });
+
+  for (const [s, n] of hasil) console.log(s, n);
+  const gagal = hasil.filter((h) => h[0] === '✘').length;
+  console.log(`\n${hasil.length - gagal}/${hasil.length} lulus`);
+  process.exit(gagal ? 1 : 0);
+})();
