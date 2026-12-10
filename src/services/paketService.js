@@ -64,6 +64,14 @@ function wajibPremium(toko, fitur) {
   if (!status(toko).premium) throw new PaketError(`${fitur} hanya tersedia di paket Premium.`);
 }
 
+// Sisa produk yang masih boleh ditambah. null = tanpa batas.
+async function sisaSlotProduk(toko) {
+  const st = status(toko);
+  if (st.batas.maksProduk === null) return null;
+  const { rows: [r] } = await query('SELECT COUNT(*)::int AS n FROM produk WHERE toko_id = $1', [toko.id]);
+  return Math.max(0, st.batas.maksProduk - r.n);
+}
+
 async function cekBatasProduk(toko) {
   const st = status(toko);
   if (st.batas.maksProduk === null) return;
@@ -131,6 +139,6 @@ async function riwayat(limit = 20) {
 }
 
 module.exports = {
-  PaketError, status, pakaiHariIni, catatPakai, cekKuotaChat, cekKuotaEkstrak, wajibPremium, cekBatasProduk, ringkasPemakaian,
+  PaketError, status, pakaiHariIni, catatPakai, cekKuotaChat, cekKuotaEkstrak, wajibPremium, cekBatasProduk, sisaSlotProduk, ringkasPemakaian,
   isAdmin, daftarToko, aktifkanPremium, cabutPremium, riwayat, cfg,
 };

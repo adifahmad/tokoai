@@ -201,6 +201,51 @@ async function uji(nama, fn) {
     assert.equal(r.status, 403);
   });
 
+  // ---------- Tambah banyak produk ----------
+  const jsonC = (path, body) => c.req(path, { method: 'POST', json: body, headers: { 'x-csrf-token': csrfC } });
+  await uji('halaman tambah banyak & template CSV tersedia', async () => {
+    const page = await c.req('/produk/impor');
+    assert.equal(page.status, 200); assert.match(page.text, /Tambah Banyak Produk/);
+    const csv = await c.req('/produk/template.csv');
+    assert.equal(csv.status, 200); assert.match(csv.headers.get('content-type'), /text\/csv/);
+  });
+
+  await uji('tempel tabel terbaca tanpa AI, nama dobel ditandai', async () => {
+    const r = await jsonC('/api/produk/baca', { teks: 'Nama\tHarga\tStok\tKategori\nKaos Impor\tRp75.000\t20\tPakaian Impor\nProduk Paket\t10000\t1\t' });
+    assert.equal(r.status, 200);
+    const d = JSON.parse(r.text);
+    assert.equal(d.sumber, 'tabel'); assert.equal(d.produk.length, 2);
+    assert.deepEqual([d.produk[0].harga, d.produk[0].sudahAda, d.produk[1].sudahAda], [75000, false, true]);
+  });
+
+  await uji('teks bebas tanpa key AI dijawab dengan arahan format', async () => {
+    const r = await jsonC('/api/produk/baca', { teks: 'kaos polos hitam 75rb ready 20' });
+    if (process.env.GROQ_API_KEY) assert.ok([200, 403].includes(r.status) || r.status === 422);
+    else { assert.equal(r.status, 422); assert.match(JSON.parse(r.text).error, /format tabel/); }
+  });
+
+  await uji('simpan banyak: validasi, kategori baru, milik toko sendiri', async () => {
+    const salah = await jsonC('/api/produk/simpan-banyak', { produk: [{ nama: 'Tanpa Harga', harga: null }] });
+    assert.equal(salah.status, 400);
+    const r = await jsonC('/api/produk/simpan-banyak', { produk: [
+      { nama: 'Kaos Impor', harga: 75000, stok: 20, kategori: 'Pakaian Impor' },
+      { nama: 'Topi Impor', harga: 30000, stok: 5, kategori: 'pakaian impor' },
+    ] });
+    assert.equal(r.status, 200); assert.equal(JSON.parse(r.text).jumlah, 2);
+    const { rows } = await pool.query(
+      `SELECT p.nama, k.nama AS kat FROM produk p JOIN kategori k ON k.id = p.kategori_id WHERE p.toko_id = $1 AND p.nama LIKE '%Impor' ORDER BY p.nama`, [tokoC]);
+    assert.equal(rows.length, 2); assert.equal(rows[0].kat, rows[1].kat); // satu kategori, tidak dobel
+  });
+
+  await uji('simpan banyak menolak melebihi sisa slot Gratis', async () => {
+    const banyak = Array.from({ length: 40 }, (_, i) => ({ nama: 'Massal ' + i, harga: 1000, stok: 1 }));
+    const r = await jsonC('/api/produk/simpan-banyak', { produk: banyak });
+    assert.equal(r.status, 403); assert.equal(JSON.parse(r.text).upgrade, true);
+    const { rows: [n] } = await pool.query(`SELECT COUNT(*)::int AS n FROM produk WHERE toko_id = $1 AND nama LIKE 'Massal %'`, [tokoC]);
+    assert.equal(n.n, 0);
+    await pool.query(`DELETE FROM produk WHERE toko_id = $1 AND nama LIKE '%Impor'`, [tokoC]);
+  });
+
   await uji('batas 30 produk paket Gratis', async () => {
     await pool.query(`INSERT INTO produk (toko_id, nama, harga, stok) SELECT $1, 'Isi ' || g, 1000, 1 FROM generate_series(1, 29) g`, [tokoC]);
     const r = await c.req('/produk', { method: 'POST', form: { _csrf: csrfC, nama: 'Produk ke-31', harga: '1000', stok: '1' } });

@@ -355,4 +355,112 @@
     if (!panel.classList.contains('open')) toggle();
     kirim(c.dataset.tanya);
   }));
+  // ---------- Tambah banyak produk ----------
+  const impor = $('#impor');
+  if (impor) {
+    const sisa = impor.dataset.sisa === '' ? null : Number(impor.dataset.sisa);
+    const teks = $('#impor-teks');
+    const status = $('#impor-status');
+    const tbody = $('#impor-baris');
+    const errBox = $('#impor-error');
+    const btnSimpan = $('#btn-impor-simpan');
+
+    const sel = (tag, props) => Object.assign(document.createElement(tag), props);
+    const td = (label, child) => { const c = sel('td'); c.dataset.label = label; c.append(child); return c; };
+
+    function hitung() {
+      const semua = $$('.impor-cek', tbody);
+      const n = semua.filter((c) => c.checked).length;
+      $('#impor-semua').checked = n === semua.length;
+      $('#impor-semua').indeterminate = n > 0 && n < semua.length;
+      btnSimpan.textContent = n ? `Simpan ${n} produk` : 'Pilih produk dulu';
+      btnSimpan.disabled = !n;
+      let pesan = '';
+      if (sisa !== null && n > sisa) pesan = `Paket Gratis hanya bisa menambah ${sisa} produk lagi. Kurangi pilihan atau upgrade ke Premium.`;
+      errBox.textContent = pesan; errBox.hidden = !pesan;
+    }
+
+    function tampilkan(data) {
+      tbody.innerHTML = '';
+      data.produk.forEach((p) => {
+        const tr = sel('tr');
+        const cek = sel('input', { type: 'checkbox', className: 'impor-cek', checked: !p.sudahAda && p.harga !== null });
+        cek.setAttribute('aria-label', 'Simpan ' + p.nama);
+        const nama = sel('input', { className: 'impor-input', value: p.nama, maxLength: 160 });
+        const harga = sel('input', { className: 'impor-input', type: 'number', min: 0, value: p.harga ?? '', placeholder: 'wajib' });
+        const stok = sel('input', { className: 'impor-input impor-kecil', type: 'number', min: 0, value: p.stok });
+        const kat = sel('input', { className: 'impor-input', value: p.kategori || '', maxLength: 60, placeholder: 'opsional' });
+        kat.setAttribute('list', 'impor-kategori');
+        const kolNama = sel('div');
+        kolNama.append(nama);
+        if (p.sudahAda) kolNama.append(sel('div', { className: 'impor-tanda', textContent: 'Sudah ada di katalog' }));
+        if (p.harga === null) kolNama.append(sel('div', { className: 'impor-tanda', textContent: 'Harga belum terbaca, isi dulu' }));
+        const kolCek = td('Simpan', cek); kolCek.className = 'impor-kolcek';
+        tr.append(kolCek, td('Nama', kolNama), td('Harga', harga), td('Stok', stok), td('Kategori', kat));
+        harga.addEventListener('input', () => { if (harga.value !== '') cek.checked = true; hitung(); });
+        cek.addEventListener('change', hitung);
+        tbody.append(tr);
+      });
+      const baru = data.produk.filter((p) => !p.sudahAda).length;
+      $('#impor-ringkas').textContent = `${data.produk.length} produk terbaca` + (data.sumber === 'ai' ? ' oleh AI' : '') +
+        (baru < data.produk.length ? `, ${data.produk.length - baru} sudah ada` : '');
+      $('#impor-langkah1').hidden = true;
+      $('#impor-langkah2').hidden = false;
+      hitung();
+      window.scrollTo({ top: 0 });
+    }
+
+    $('#btn-impor-baca').addEventListener('click', async (e) => {
+      const isi = teks.value.trim();
+      if (!isi) { teks.focus(); return; }
+      const btn = e.currentTarget;
+      btn.disabled = true; status.textContent = 'Membaca daftar...';
+      try {
+        tampilkan(await postJson('/api/produk/baca', { teks: isi }));
+        status.textContent = '';
+      } catch (err) {
+        status.textContent = err.message;
+      } finally { btn.disabled = false; }
+    });
+
+    $('#impor-file').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (f.size > 200000) { status.textContent = 'File terlalu besar (maks. 200 KB).'; return; }
+      const r = new FileReader();
+      r.onload = () => { teks.value = String(r.result).replace(/^﻿/, ''); status.textContent = `File "${f.name}" dimuat. Klik Baca daftar.`; };
+      r.readAsText(f);
+      e.target.value = '';
+    });
+
+    $('#impor-semua').addEventListener('change', (e) => {
+      $$('.impor-cek', tbody).forEach((c) => { c.checked = e.target.checked; });
+      hitung();
+    });
+
+    $('#btn-impor-ulang').addEventListener('click', () => {
+      $('#impor-langkah2').hidden = true;
+      $('#impor-langkah1').hidden = false;
+      teks.focus();
+    });
+
+    btnSimpan.addEventListener('click', async () => {
+      const produk = $$('tr', tbody).filter((tr) => $('.impor-cek', tr).checked).map((tr) => {
+        const [nama, harga, stok, kat] = $$('.impor-input', tr).map((i) => i.value.trim());
+        return { nama, harga: harga === '' ? null : Number(harga), stok: Number(stok) || 0, kategori: kat };
+      });
+      btnSimpan.disabled = true; btnSimpan.textContent = 'Menyimpan...';
+      try {
+        await postJson('/api/produk/simpan-banyak', { produk });
+        location.href = '/produk';
+      } catch (err) {
+        errBox.textContent = err.message; errBox.hidden = false;
+        if (err.upgrade) {
+          const a = sel('a', { href: '/pengaturan/paket', className: 'chat-upgrade', textContent: ' Lihat paket Premium' });
+          errBox.append(a);
+        }
+        btnSimpan.disabled = false; btnSimpan.textContent = 'Coba simpan lagi';
+      }
+    });
+  }
 })();

@@ -9,6 +9,7 @@
         <input name="cari" value="<%= cari %>" placeholder="Cari produk...">
       </form>
     </div>
+    <a class="btn" href="/produk/impor">Tambah banyak</a>
     <button class="btn btn-primary" type="button" data-open-produk>+ Tambah Produk</button>
   </div>
 </div>
@@ -26,7 +27,11 @@
     <div class="empty-state">
       <strong><%= cari ? 'Produk tidak ditemukan' : menipis ? 'Semua stok aman' : 'Belum ada produk' %></strong>
       <%= cari ? 'Coba kata kunci lain.' : menipis ? 'Tidak ada produk dengan stok di bawah ambang.' : 'Tambahkan produk pertama supaya dashboard dan asisten AI punya data.' %>
-      <% if (!cari && !menipis) { %><br><button class="btn btn-primary" type="button" data-open-produk>+ Tambah Produk</button><% } %>
+      <% if (!cari && !menipis) { %><br>
+        <a class="btn btn-primary" href="/produk/impor">Tempel daftar produk</a>
+        <button class="btn" type="button" data-open-produk>Tambah satu per satu</button>
+        <div class="hint" style="margin-top:10px">Punya daftar di Excel, Google Sheets, atau katalog WhatsApp? Tempel sekaligus, tidak perlu input satu-satu.</div>
+      <% } %>
     </div>
   <% } %>
 

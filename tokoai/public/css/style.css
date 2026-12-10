@@ -715,3 +715,6 @@ body { height: 100dvh; }
   .impor-kecil { max-width: 70%; }
   .impor-foot #btn-impor-simpan { width: 100%; justify-content: center; }
 }
+
+/* Elemen dengan atribut hidden selalu disembunyikan, walau punya class .btn */
+[hidden] { display: none !important; }

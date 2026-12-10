@@ -65,6 +65,8 @@ module.exports = function (pool) {
   // Katalog produk
   router.get('/produk', h(produk.index));
   router.get('/produk/kategori', h(produk.kategori));
+  router.get('/produk/impor', h(produk.impor));
+  router.get('/produk/template.csv', h(produk.template));
   router.post('/produk/kategori', h(produk.tambahKategori));
   router.post('/produk', h(produk.create));
   router.post('/produk/:id(\\d+)', h(produk.update));
@@ -100,6 +102,8 @@ module.exports = function (pool) {
   router.post('/api/chat', aiLimiter, h(chat.chat));
   router.post('/api/pesanan/ekstrak', aiLimiter, h(pesanan.ekstrak));
   router.post('/api/produk/:id(\\d+)/caption', aiLimiter, h(produk.caption));
+  router.post('/api/produk/baca', aiLimiter, h(produk.baca));
+  router.post('/api/produk/simpan-banyak', h(produk.simpanBanyak));
 
   return router;
 };

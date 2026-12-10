@@ -20,6 +20,7 @@
   <div class="nav-section">
     <div class="nav-section-label">Produk</div>
     <a class="nav-item <%= sub === 'semua' ? 'active' : '' %>" href="/produk">Semua Produk</a>
+    <a class="nav-item <%= sub === 'impor' ? 'active' : '' %>" href="/produk/impor">Tambah Banyak</a>
     <a class="nav-item <%= sub === 'kategori' ? 'active' : '' %>" href="/produk/kategori">Kategori</a>
     <a class="nav-item <%= sub === 'menipis' ? 'active' : '' %>" href="/produk?filter=menipis">Stok Menipis
       <% if (nav.menipis) { %><span class="nav-badge"><%= nav.menipis %></span><% } %></a>
