@@ -8,9 +8,9 @@ const PASSWORD = process.env.SEED_PASSWORD || 'demo12345';
 
 function klien() {
   let cookie = '';
-  async function req(path, { method = 'GET', form, json, headers = {} } = {}) {
+  async function req(path, { method = 'GET', form, json, raw, headers = {} } = {}) {
     const h = { ...headers, cookie };
-    let body;
+    let body = raw;
     if (form) { h['content-type'] = 'application/x-www-form-urlencoded'; body = new URLSearchParams(form).toString(); }
     if (json) { h['content-type'] = 'application/json'; body = JSON.stringify(json); }
     const res = await fetch(BASE + path, { method, headers: h, body, redirect: 'manual' });
@@ -228,6 +228,32 @@ async function uji(nama, fn) {
     await b.req(`/pesanan/${pesananBayar.id}/resi`, { method: 'POST', form: { _csrf: t2, resi: 'BAJAK' } });
     const { rows: [o] } = await db.query('SELECT status_bayar, resi FROM pesanan WHERE id=$1', [pesananBayar.id]);
     assert.equal(o.status_bayar, 'belum'); assert.equal(o.resi, null);
+  });
+
+  await uji('QRIS: tolak file palsu, simpan PNG, tampil di nota publik', async () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const palsu = await a.req('/api/pengaturan/qris', { method: 'POST', raw: Buffer.from('<script>alert(1)</script>'), headers: { 'content-type': 'image/png', 'x-csrf-token': csrf } });
+    assert.equal(palsu.status, 400);
+    const tanpaCsrf = await a.req('/api/pengaturan/qris', { method: 'POST', raw: png, headers: { 'content-type': 'image/png' } });
+    assert.equal(tanpaCsrf.status, 403);
+    const ok = await a.req('/api/pengaturan/qris', { method: 'POST', raw: png, headers: { 'content-type': 'image/png', 'x-csrf-token': csrf } });
+    assert.equal(ok.status, 200);
+    const g = await a.req('/pengaturan/qris');
+    assert.equal(g.status, 200); assert.equal(g.headers.get('content-type'), 'image/png');
+    // pesanan dengan metode QRIS -> gambar muncul di nota
+    const { rows: [m] } = await db.query("SELECT m.id FROM metode_pembayaran m JOIN toko t ON t.id=m.toko_id JOIN users u ON u.id=t.user_id WHERE u.email='demo@tokoai.id' AND m.nama ILIKE '%qris%' AND m.aktif");
+    const pid = (await a.req('/pesanan')).text.match(/<option value="(\d+)" data-harga/)[1];
+    await a.req('/pesanan', { method: 'POST', form: { _csrf: csrf, nama_pelanggan: 'Uji QRIS', produk_id: pid, qty: '1', metode_bayar: String(m.id) } });
+    const { rows: [o] } = await db.query("SELECT id, token FROM pesanan WHERE nama_pelanggan='Uji QRIS' ORDER BY id DESC LIMIT 1");
+    const tamu = klien();
+    const nota = await tamu.req(`/nota/${o.token}`);
+    assert.match(nota.text, new RegExp(`/nota/${o.token}/qris`));
+    const img = await tamu.req(`/nota/${o.token}/qris`);
+    assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/png');
+    await a.req('/pengaturan/qris/hapus', { method: 'POST', form: { _csrf: csrf } });
+    assert.equal((await tamu.req(`/nota/${o.token}/qris`)).status, 404);
+    await a.req(`/pesanan/${o.id}/status`, { method: 'POST', form: { _csrf: csrf, status: 'batal' } });
+    await db.query("DELETE FROM pesanan WHERE nama_pelanggan='Uji QRIS'");
   });
 
   await uji('tandai lunas, kirim dengan resi, nota ikut berubah', async () => {

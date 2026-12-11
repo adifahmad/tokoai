@@ -754,6 +754,16 @@ body { height: 100dvh; }
 .order-sum > div { display: flex; justify-content: space-between; padding: 2px 0; }
 .order-sum-total { color: var(--text); font-weight: 700; padding-top: 6px !important; align-items: center; }
 
+/* ---------- QRIS ---------- */
+.qris-atur { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.qris-pratinjau { width: 160px; height: 160px; border: 1px dashed var(--border-mid); border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--white); overflow: hidden; font-size: 12px; color: var(--text-muted); text-align: center; padding: 6px; }
+.qris-pratinjau img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.qris-tombol { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; flex: 1; min-width: 200px; }
+.nota-qris { text-align: center; padding: 6px 0 12px; }
+.nota-qris img { width: 260px; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); background: #fff; }
+.nota-qris .nota-sub { margin: 8px auto 10px; max-width: 340px; line-height: 1.5; }
+.nota-qris .btn { text-decoration: none; }
+
 /* ---------- Nota publik ---------- */
 body.nota-page { background: var(--cream); min-height: 100vh; padding: 32px 16px 24px; font-family: 'Plus Jakarta Sans', sans-serif; color: var(--text); }
 .nota { max-width: 460px; margin: 0 auto; background: var(--white); border-radius: 18px; padding: 26px 24px 22px; border-top: 6px solid var(--plum); box-shadow: 0 10px 30px rgba(74,37,69,.08); }
@@ -786,7 +796,7 @@ body.nota-page { background: var(--cream); min-height: 100vh; padding: 32px 16px
 @media print {
   body.nota-page { background: #fff; padding: 0; }
   .nota { box-shadow: none; border-top-width: 3px; }
-  .nota-aksi, .nota-metode .btn, .toast { display: none !important; }
+  .nota-aksi, .nota-metode .btn, .nota-qris .btn, .toast { display: none !important; }
 }
 @media (max-width: 820px) {
   .kelola-aksi .btn { flex: 1 1 100%; justify-content: center; }

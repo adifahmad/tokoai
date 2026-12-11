@@ -2,6 +2,7 @@ const tokoService = require('../services/tokoService');
 const { teks, angka, asArray } = require('../utils/validate');
 const paketService = require('../services/paketService');
 const wa = require('../utils/whatsapp');
+const qrisService = require('../services/qrisService');
 
 const view = (sub, title) => ({ section: 'pengaturan', sub, title });
 
@@ -28,8 +29,8 @@ exports.simpanProfil = async (req, res) => {
 };
 
 exports.pembayaran = async (req, res) => {
-  const metode = await tokoService.listPembayaran(req.toko.id);
-  res.render('pengaturan/pembayaran', { ...view('pembayaran', 'Metode Pembayaran'), metode, maks: tokoService.MAKS_METODE });
+  const [metode, qris] = await Promise.all([tokoService.listPembayaran(req.toko.id), qrisService.info(req.toko.id)]);
+  res.render('pengaturan/pembayaran', { ...view('pembayaran', 'Metode Pembayaran'), metode, qris, maks: tokoService.MAKS_METODE });
 };
 
 function bacaMetode(nama, detail, keterangan, errors) {
@@ -93,4 +94,27 @@ exports.paket = async (req, res) => {
     pemakaian, BATAS: cfg.BATAS, harga: cfg.hargaBulanan, infoPembayaran: cfg.infoPembayaran,
     linkWa: cfg.waAdmin ? `https://wa.me/${cfg.waAdmin}?text=${encodeURIComponent(pesanWa)}` : null,
   });
+};
+
+// ---------- Gambar QRIS ----------
+// Body berupa file gambar mentah (bukan JSON), dikirim dari browser setelah dikompres.
+exports.unggahQris = async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Pilih gambar QRIS dulu.' });
+  const hasil = await qrisService.simpan(req.toko.id, req.body);
+  if (hasil.error) return res.status(400).json({ error: hasil.error });
+  req.flash('ok', 'Gambar QRIS disimpan. Pembeli akan melihatnya di nota.');
+  res.json({ ok: true });
+};
+
+exports.hapusQris = async (req, res) => {
+  await qrisService.hapus(req.toko.id);
+  req.flash('ok', 'Gambar QRIS dihapus.');
+  res.redirect('/pengaturan/pembayaran');
+};
+
+exports.gambarQris = async (req, res, next) => {
+  const q = await qrisService.ambil(req.toko.id);
+  if (!q) return next();
+  res.set({ 'Content-Type': q.mime, 'Cache-Control': 'private, max-age=300' });
+  res.send(q.gambar);
 };

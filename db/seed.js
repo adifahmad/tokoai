@@ -53,7 +53,7 @@ function pilihBerbobot(items) {
 
     for (const [n, d, k, a] of [
       ['Transfer BCA', '1234567890 a.n. Kriya Nusantara (contoh)', 'Kirim bukti transfer lewat WhatsApp', true],
-      ['QRIS', 'Minta kode QRIS lewat WhatsApp', 'Semua e-wallet & m-banking', true],
+      ['QRIS', '', 'Semua e-wallet & m-banking', true],
       ['COD (Bayar di Tempat)', 'Bayar tunai ke kurir', 'Khusus wilayah Yogyakarta', false]]) {
       await c.query('INSERT INTO metode_pembayaran (toko_id, nama, detail, keterangan, aktif) VALUES ($1,$2,$3,$4,$5)', [tokoId, n, d, k, a]);
     }

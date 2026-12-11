@@ -179,3 +179,11 @@ ALTER TABLE pesanan ALTER COLUMN token SET DEFAULT replace(gen_random_uuid()::te
 UPDATE pesanan SET status_bayar = 'lunas', dibayar_at = created_at
  WHERE status IN ('dikirim', 'selesai') AND status_bayar = 'belum' AND dibayar_at IS NULL
    AND created_at < '2026-12-12';
+
+-- ===== Gambar QRIS (sama dengan db/migrasi-qris.sql) =====
+CREATE TABLE IF NOT EXISTS toko_qris (
+  toko_id   INT PRIMARY KEY REFERENCES toko(id) ON DELETE CASCADE,
+  gambar    BYTEA NOT NULL,
+  mime      VARCHAR(20) NOT NULL,
+  diubah_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

@@ -122,6 +122,13 @@ exports.nota = async (req, res, next) => {
   });
 };
 
+exports.qrisNota = async (req, res, next) => {
+  const q = await pesananService.qrisNota(req.params.token);
+  if (!q) return next(require('http-errors')(404, 'Gambar QRIS tidak ditemukan.'));
+  res.set({ 'Content-Type': q.mime, 'Cache-Control': 'public, max-age=300', 'X-Robots-Tag': 'noindex' });
+  res.send(q.gambar);
+};
+
 // Sel yang diawali = + - @ diberi tanda kutip agar tidak dieksekusi sebagai formula di Excel (CSV injection).
 function sel(v) {
   let s = String(v ?? '');

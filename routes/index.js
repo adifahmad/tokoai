@@ -40,6 +40,7 @@ module.exports = function (pool) {
   // nota pesanan untuk pembeli: publik, tapi alamatnya memakai token acak
   var notaLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false });
   router.get('/nota/:token([a-f0-9]{32})', notaLimiter, h(pesanan.nota));
+  router.get('/nota/:token([a-f0-9]{32})/qris', notaLimiter, h(pesanan.qrisNota));
 
   router.get('/healthz', h(async function (req, res) {
     await pool.query('SELECT 1');

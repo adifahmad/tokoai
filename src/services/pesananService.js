@@ -168,13 +168,21 @@ async function nota(token) {
     `SELECT p.*, t.nama AS toko_nama, t.kota AS toko_kota, t.no_wa AS toko_wa
        FROM pesanan p JOIN toko t ON t.id = p.toko_id WHERE p.token = $1`, [token]);
   if (!p) return null;
-  const [{ rows: items }, { rows: metode }] = await Promise.all([
+  const [{ rows: items }, { rows: metode }, { rows: [q] }] = await Promise.all([
     query('SELECT nama_produk, harga, qty, subtotal FROM pesanan_item WHERE pesanan_id=$1 ORDER BY id', [p.id]),
     query('SELECT nama, detail, keterangan FROM metode_pembayaran WHERE toko_id=$1 AND aktif ORDER BY id', [p.toko_id]),
+    query('SELECT diubah_at FROM toko_qris WHERE toko_id=$1', [p.toko_id]),
   ]);
-  return { pesanan: p, items, metode };
+  return { pesanan: p, items, metode, qrisVersi: q ? new Date(q.diubah_at).getTime() : null };
+}
+
+// Gambar QRIS toko pemilik pesanan (untuk nota publik).
+async function qrisNota(token) {
+  const { rows: [r] } = await query(
+    `SELECT q.gambar, q.mime FROM pesanan p JOIN toko_qris q ON q.toko_id = p.toko_id WHERE p.token = $1`, [token]);
+  return r || null;
 }
 
 module.exports = {
-  STATUS, STATUS_LABEL, TRANSISI, list, hitungPerStatus, create, ubahStatus, ubahBayar, updateResi, nota, PesananError,
+  STATUS, STATUS_LABEL, TRANSISI, list, hitungPerStatus, create, ubahStatus, ubahBayar, updateResi, nota, qrisNota, PesananError,
 };

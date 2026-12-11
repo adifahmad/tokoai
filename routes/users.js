@@ -92,6 +92,9 @@ module.exports = function (pool) {
   router.get('/pengaturan/pembayaran', h(pengaturan.pembayaran));
   router.post('/pengaturan/pembayaran', h(pengaturan.simpanPembayaran));
   router.post('/pengaturan/pembayaran/tambah', h(pengaturan.tambahPembayaran));
+  router.get('/pengaturan/qris', h(pengaturan.gambarQris));
+  router.post('/api/pengaturan/qris', express.raw({ type: ['image/png', 'image/jpeg'], limit: '1mb' }), h(pengaturan.unggahQris));
+  router.post('/pengaturan/qris/hapus', h(pengaturan.hapusQris));
   router.post('/pengaturan/pembayaran/:id(\\d+)/hapus', h(pengaturan.hapusPembayaran));
   router.get('/pengaturan/pengiriman', pengaturan.pengiriman);
   router.get('/pengaturan/paket', h(pengaturan.paket));

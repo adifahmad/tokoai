@@ -523,4 +523,47 @@
       kelola.classList.add('open');
     }));
   }
+  // ---------- Unggah gambar QRIS (dikompres dulu di browser) ----------
+  const qrisFile = $('#qris-file');
+  if (qrisFile) {
+    const status = $('#qris-status');
+    const muatGambar = (file) => new Promise((ok, gagal) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); gagal(new Error('File bukan gambar yang bisa dibaca.')); };
+      img.src = url;
+    });
+    const keBlob = (canvas, tipe, mutu) => new Promise((ok) => canvas.toBlob(ok, tipe, mutu));
+
+    qrisFile.addEventListener('change', async () => {
+      const file = qrisFile.files[0];
+      qrisFile.value = '';
+      if (!file) return;
+      if (file.size > 15 * 1024 * 1024) { status.textContent = 'File terlalu besar (maks. 15 MB).'; return; }
+      status.textContent = 'Memproses gambar...';
+      try {
+        const img = await muatGambar(file);
+        // Kecilkan ke sisi terpanjang 1200px; QR tetap tajam dan ukurannya jauh lebih kecil.
+        const skala = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * skala);
+        c.height = Math.round(img.naturalHeight * skala);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        let blob = await keBlob(c, 'image/png');
+        if (blob.size > 700 * 1024) blob = await keBlob(c, 'image/jpeg', 0.92);
+        status.textContent = 'Mengunggah...';
+        const res = await fetch('/api/pengaturan/qris', {
+          method: 'POST', headers: { 'Content-Type': blob.type, 'X-CSRF-Token': csrf }, body: blob,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal mengunggah gambar.');
+        location.reload();
+      } catch (err) {
+        status.textContent = err.message;
+      }
+    });
+  }
 })();

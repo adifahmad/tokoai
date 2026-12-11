@@ -56,10 +56,18 @@
             <% if (m.detail) { %><div class="nota-detail"><%= m.detail %></div><% } %>
             <% if (m.keterangan) { %><div class="nota-sub"><%= m.keterangan %></div><% } %>
           </div>
-          <% if (m.detail) { %><button class="btn btn-sm" type="button" data-salin="<%= m.detail %>" data-nomor>Salin</button><% } %>
+          <% if (m.detail && !(qrisVersi && /qris/i.test(m.nama))) { %><button class="btn btn-sm" type="button" data-salin="<%= m.detail %>" data-nomor>Salin</button><% } %>
         </div>
+        <% if (qrisVersi && /qris/i.test(m.nama)) { %>
+          <div class="nota-qris">
+            <img src="/nota/<%= p.token %>/qris?v=<%= qrisVersi %>" alt="Kode QRIS <%= p.toko_nama %>" width="260" height="260">
+            <p class="nota-sub">Scan pakai aplikasi e-wallet atau m-banking, lalu masukkan nominal <b><%= fmt.rupiah(tagihan) %></b>.
+              Membuka nota ini di HP? Simpan gambarnya, lalu pilih "scan dari galeri" di aplikasimu.</p>
+            <a class="btn btn-sm" href="/nota/<%= p.token %>/qris?v=<%= qrisVersi %>" download="QRIS-<%= p.kode %>">Simpan gambar QRIS</a>
+          </div>
+        <% } %>
       <% }) %>
-      <p class="nota-sub" style="margin-top:8px">Transfer tepat <b><%= fmt.rupiah(tagihan) %></b> supaya pembayaranmu mudah dicek.</p>
+      <p class="nota-sub" style="margin-top:8px">Bayar tepat <b><%= fmt.rupiah(tagihan) %></b> supaya pembayaranmu mudah dicek.</p>
     </section>
     <% } %>
   <% } %>
