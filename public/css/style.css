@@ -776,7 +776,7 @@ body { height: 100dvh; }
 .nota-qris .btn { text-decoration: none; }
 
 /* ---------- Nota publik ---------- */
-body.nota-page { background: var(--cream); min-height: 100vh; padding: 32px 16px 24px; font-family: 'Plus Jakarta Sans', sans-serif; color: var(--text); }
+body.nota-page { display: block; height: auto; overflow: auto; background: var(--cream); min-height: 100vh; padding: 32px 16px 24px; font-family: 'Plus Jakarta Sans', sans-serif; color: var(--text); }
 .nota { max-width: 460px; margin: 0 auto; background: var(--white); border-radius: 18px; padding: 26px 24px 22px; border-top: 6px solid var(--plum); box-shadow: 0 10px 30px rgba(74,37,69,.08); }
 .nota-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
 .nota-head h1 { font-family: 'Fraunces', serif; font-size: 22px; line-height: 1.2; color: var(--plum); margin: 0; }
