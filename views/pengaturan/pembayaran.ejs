@@ -1,18 +1,43 @@
 <%- include('../partials/head') %>
-<div class="content-header"><div><h2>Pengaturan</h2><p>Metode pembayaran yang diterima toko</p></div></div>
+<div class="content-header"><div><h2>Pengaturan</h2><p>Cara pembeli membayar. Detailnya ikut tampil di tagihan dan nota pesanan.</p></div></div>
 <div class="content-scroll">
   <form class="settings-card" method="post" action="/pengaturan/pembayaran">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <h4>Metode Pembayaran Aktif</h4>
-    <div style="display:flex;flex-direction:column;gap:10px">
+    <h4>Metode Pembayaran</h4>
+    <div class="metode-list">
       <% metode.forEach(function (m) { %>
-        <label class="check-row">
-          <div><div style="font-weight:700;font-size:13px"><%= m.nama %></div><div class="muted" style="font-size:11.5px"><%= m.keterangan %></div></div>
-          <input type="checkbox" name="aktif" value="<%= m.id %>" <%= m.aktif ? 'checked' : '' %>>
-        </label>
+        <div class="metode-item <%= m.aktif ? '' : 'off' %>">
+          <input type="hidden" name="id" value="<%= m.id %>">
+          <div class="metode-top">
+            <input class="metode-nama" name="nama" value="<%= m.nama %>" maxlength="120" required aria-label="Nama metode">
+            <label class="metode-aktif"><input type="checkbox" name="aktif" value="<%= m.id %>" <%= m.aktif ? 'checked' : '' %>> Aktif</label>
+          </div>
+          <div class="form-row"><label>Detail yang dilihat pembeli</label>
+            <input name="detail" value="<%= m.detail || '' %>" maxlength="300" placeholder="Contoh: BCA 1234567890 a.n. Siti Aminah"></div>
+          <div class="form-row" style="margin-bottom:8px"><label>Keterangan</label>
+            <input name="keterangan" value="<%= m.keterangan || '' %>" maxlength="200" placeholder="Contoh: Kirim bukti transfer lewat WhatsApp"></div>
+          <button class="btn btn-ghost btn-sm metode-hapus" type="submit" formaction="/pengaturan/pembayaran/<%= m.id %>/hapus" formnovalidate
+                  data-konfirmasi-tombol="Hapus metode <%= m.nama %>?">Hapus metode ini</button>
+        </div>
       <% }) %>
     </div>
+    <% if (metode.some(function (m) { return m.aktif && !m.detail && /transfer|bank|bca|bri|mandiri|bni/i.test(m.nama); })) { %>
+      <p class="paste-info warn" style="margin-top:12px">Isi nomor rekening di metode transfer supaya pembeli tahu ke mana harus membayar.</p>
+    <% } %>
     <button class="btn btn-primary" type="submit" style="margin-top:14px">Simpan Perubahan</button>
   </form>
+
+  <% if (metode.length < maks) { %>
+  <form class="settings-card" method="post" action="/pengaturan/pembayaran/tambah">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h4>Tambah Metode</h4>
+    <div class="form-grid-2">
+      <div class="form-row"><label for="mb-nama">Nama metode</label><input id="mb-nama" name="nama" maxlength="120" required placeholder="Contoh: DANA, Transfer BRI"></div>
+      <div class="form-row"><label for="mb-detail">Detail</label><input id="mb-detail" name="detail" maxlength="300" placeholder="Contoh: 0812xxxx a.n. Siti"></div>
+    </div>
+    <div class="form-row"><label for="mb-ket">Keterangan (opsional)</label><input id="mb-ket" name="keterangan" maxlength="200"></div>
+    <button class="btn" type="submit">Tambah Metode</button>
+  </form>
+  <% } %>
 </div>
 <%- include('../partials/foot') %>

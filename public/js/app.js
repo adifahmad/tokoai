@@ -59,6 +59,11 @@
     if (!confirm(f.dataset.konfirmasi)) e.preventDefault();
   }));
 
+  // Tombol hapus di dalam form (formaction) yang butuh konfirmasi.
+  $$('[data-konfirmasi-tombol]').forEach((b) => b.addEventListener('click', (e) => {
+    if (!confirm(b.dataset.konfirmasiTombol)) e.preventDefault();
+  }));
+
   // ---------- Katalog: tambah / edit produk ----------
   const formProduk = $('#form-produk');
   if (formProduk) {
@@ -138,7 +143,10 @@
         if (opt && opt.dataset.stok) qty.max = opt.dataset.stok;
         if (opt && opt.dataset.harga) total += Number(opt.dataset.harga) * (Number(qty.value) || 0);
       });
-      $('#order-total').textContent = rupiah(total);
+      const ongkir = Math.max(0, Number($('#op-ongkir')?.value) || 0);
+      $('#order-subtotal').textContent = rupiah(total);
+      $('#order-ongkir').textContent = rupiah(ongkir);
+      $('#order-total').textContent = rupiah(total + ongkir);
       $$('[data-hapus-item]', list).forEach((b) => { b.disabled = $$('.item-row', list).length === 1; });
     };
     const tambah = () => {
@@ -152,6 +160,7 @@
       if (b && !b.disabled) { b.closest('.item-row').remove(); hitung(); }
     });
     $('#btn-tambah-item').addEventListener('click', tambah);
+    $('#op-ongkir')?.addEventListener('input', hitung);
     tambah();
 
     // Tempel chat → AI mengisi formulir. Tidak menyimpan; penjual tetap menekan Simpan.

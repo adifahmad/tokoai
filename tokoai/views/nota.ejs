@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title><%= title %> · <%= pesanan.toko_nama %></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css"></head>
+<body class="nota-page">
+<% var p = pesanan; var ongkir = Number(p.ongkir || 0); var tagihan = Number(p.total) + ongkir; var batal = p.status === 'batal'; %>
+<main class="nota">
+  <header class="nota-head">
+    <div>
+      <h1><%= p.toko_nama %></h1>
+      <% if (p.toko_kota) { %><p><%= p.toko_kota %></p><% } %>
+    </div>
+    <div class="nota-kode">
+      <b>#<%= p.kode %></b>
+      <span><%= fmt.tanggal(p.created_at) %></span>
+    </div>
+  </header>
+
+  <div class="nota-status">
+    <% if (batal) { %><span class="nota-pill batal">Pesanan dibatalkan</span>
+    <% } else if (p.status_bayar === 'lunas') { %><span class="nota-pill lunas">Lunas</span>
+    <% } else { %><span class="nota-pill belum">Menunggu pembayaran</span><% } %>
+    <% if (!batal) { %><span class="nota-pill"><%= STATUS_LABEL[p.status] %></span><% } %>
+  </div>
+
+  <p class="nota-untuk">Untuk <b><%= p.nama_pelanggan %></b></p>
+
+  <table class="nota-item">
+    <tbody>
+      <% items.forEach(function (it) { %>
+        <tr><td><%= it.nama_produk %><div class="nota-sub"><%= it.qty %> × <%= fmt.rupiah(it.harga) %></div></td>
+            <td class="nota-angka"><%= fmt.rupiah(it.subtotal) %></td></tr>
+      <% }) %>
+    </tbody>
+    <tfoot>
+      <tr><td>Subtotal</td><td class="nota-angka"><%= fmt.rupiah(p.total) %></td></tr>
+      <% if (ongkir) { %><tr><td>Ongkir<%= p.kurir ? ' (' + p.kurir + ')' : '' %></td><td class="nota-angka"><%= fmt.rupiah(ongkir) %></td></tr><% } %>
+      <tr class="nota-total"><td>Total bayar</td><td class="nota-angka"><%= fmt.rupiah(tagihan) %></td></tr>
+    </tfoot>
+  </table>
+
+  <% if (!batal && p.status_bayar !== 'lunas') { %>
+    <% var daftar = p.metode_bayar ? metode.filter(function (m) { return m.nama === p.metode_bayar; }) : []; if (!daftar.length) daftar = metode; %>
+    <% if (daftar.length) { %>
+    <section class="nota-bayar">
+      <h2>Cara bayar</h2>
+      <% daftar.forEach(function (m) { %>
+        <div class="nota-metode">
+          <div>
+            <b><%= m.nama %></b>
+            <% if (m.detail) { %><div class="nota-detail"><%= m.detail %></div><% } %>
+            <% if (m.keterangan) { %><div class="nota-sub"><%= m.keterangan %></div><% } %>
+          </div>
+          <% if (m.detail) { %><button class="btn btn-sm" type="button" data-salin="<%= m.detail %>" data-nomor>Salin</button><% } %>
+        </div>
+      <% }) %>
+      <p class="nota-sub" style="margin-top:8px">Transfer tepat <b><%= fmt.rupiah(tagihan) %></b> supaya pembayaranmu mudah dicek.</p>
+    </section>
+    <% } %>
+  <% } %>
+
+  <% if (p.resi) { %>
+    <section class="nota-bayar">
+      <h2>Pengiriman</h2>
+      <div class="nota-metode">
+        <div><b><%= p.kurir || 'Kurir' %></b><div class="nota-detail"><%= p.resi %></div><div class="nota-sub">Nomor resi</div></div>
+        <button class="btn btn-sm" type="button" data-salin="<%= p.resi %>">Salin</button>
+      </div>
+    </section>
+  <% } %>
+
+  <div class="nota-aksi">
+    <% if (waToko && !batal) { %><a class="btn btn-primary" href="<%= waToko %>" target="_blank" rel="noopener"><%= p.status_bayar === 'lunas' ? 'Hubungi toko' : 'Konfirmasi pembayaran via WhatsApp' %></a><% } %>
+    <button class="btn" type="button" id="nota-cetak">Simpan / cetak</button>
+  </div>
+</main>
+<p class="nota-kaki">Nota dibuat dengan <a href="/login">TokoAI</a>, aplikasi pencatat pesanan untuk UMKM.</p>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/js/nota.js"></script>
+</body></html>

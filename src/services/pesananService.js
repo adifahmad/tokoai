@@ -1,5 +1,6 @@
 const { query, withTransaction } = require('../config/db');
 const aktivitas = require('./aktivitasService');
+const crypto = require('crypto');
 const { rupiah } = require('../utils/format');
 
 const STATUS = ['baru', 'diproses', 'dikirim', 'selesai', 'batal'];
@@ -18,12 +19,14 @@ class PesananError extends Error {
   constructor(msg) { super(msg); this.status = 400; this.expose = true; }
 }
 
-async function list(tokoId, status) {
+async function list(tokoId, status, { belumBayar = false } = {}) {
   const params = [tokoId];
   let filter = '';
   if (status && STATUS.includes(status)) { params.push(status); filter = 'AND p.status = $2'; }
+  if (belumBayar) filter += " AND p.status_bayar = 'belum' AND p.status <> 'batal'";
   const { rows } = await query(
     `SELECT p.id, p.kode, p.nama_pelanggan, p.kontak, p.catatan, p.total, p.status, p.created_at,
+            p.ongkir, p.metode_bayar, p.status_bayar, p.kurir, p.resi, p.token,
             string_agg(i.nama_produk || CASE WHEN i.qty > 1 THEN ' x' || i.qty ELSE '' END, ', ' ORDER BY i.id) AS produk
        FROM pesanan p JOIN pesanan_item i ON i.pesanan_id = p.id
       WHERE p.toko_id = $1 ${filter}
@@ -41,6 +44,9 @@ async function hitungPerStatus(tokoId) {
   const hasil = Object.fromEntries(STATUS.map((s) => [s, 0]));
   rows.forEach((r) => { hasil[r.status] = r.n; });
   hasil.semua = rows.reduce((s, r) => s + r.n, 0);
+  const { rows: [b] } = await query(
+    "SELECT COUNT(*)::int AS n FROM pesanan WHERE toko_id=$1 AND status_bayar='belum' AND status <> 'batal'", [tokoId]);
+  hasil.belumBayar = b.n;
   return hasil;
 }
 
@@ -49,7 +55,7 @@ async function hitungPerStatus(tokoId) {
  * Stok dikunci (FOR UPDATE) lalu dikurangi dalam satu transaksi, jadi dua pesanan
  * bersamaan tidak bisa menjual stok yang sama.
  */
-async function create(tokoId, { namaPelanggan, kontak, catatan, items }) {
+async function create(tokoId, { namaPelanggan, kontak, catatan, items, ongkir = 0, metodeBayar = null, kurir = null }) {
   const gabung = new Map();
   for (const it of items) {
     const qty = Number(it.qty);
@@ -81,9 +87,19 @@ async function create(tokoId, { namaPelanggan, kontak, catatan, items }) {
       [tokoId]
     );
     const kode = `TK-${seq.n}`;
+    // Metode bayar harus metode aktif milik toko ini; yang disimpan namanya (tetap terbaca walau metodenya dihapus).
+    let metode = null;
+    if (metodeBayar) {
+      const { rows: [m] } = await c.query(
+        'SELECT nama FROM metode_pembayaran WHERE toko_id=$1 AND id=$2 AND aktif', [tokoId, metodeBayar]);
+      if (!m) throw new PesananError('Metode pembayaran tidak ditemukan.');
+      metode = m.nama;
+    }
     const { rows: [pesanan] } = await c.query(
-      `INSERT INTO pesanan (toko_id, kode, nama_pelanggan, kontak, catatan, total) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, kode`,
-      [tokoId, kode, namaPelanggan, kontak || null, catatan || null, total]
+      `INSERT INTO pesanan (toko_id, kode, nama_pelanggan, kontak, catatan, total, ongkir, metode_bayar, kurir, token)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, kode`,
+      [tokoId, kode, namaPelanggan, kontak || null, catatan || null, total, ongkir, metode, kurir || null,
+       crypto.randomBytes(16).toString('hex')]
     );
 
     for (const p of produk) {
@@ -100,7 +116,7 @@ async function create(tokoId, { namaPelanggan, kontak, catatan, items }) {
   });
 }
 
-async function ubahStatus(tokoId, pesananId, statusBaru) {
+async function ubahStatus(tokoId, pesananId, statusBaru, { kurir, resi } = {}) {
   return withTransaction(async (c) => {
     const { rows: [p] } = await c.query(
       'SELECT id, kode, status FROM pesanan WHERE toko_id=$1 AND id=$2 FOR UPDATE',
@@ -111,6 +127,10 @@ async function ubahStatus(tokoId, pesananId, statusBaru) {
       throw new PesananError(`Status ${STATUS_LABEL[p.status]} tidak bisa diubah ke ${STATUS_LABEL[statusBaru] || statusBaru}.`);
     }
     await c.query('UPDATE pesanan SET status=$2 WHERE id=$1', [p.id, statusBaru]);
+    if (statusBaru === 'dikirim' && (kurir || resi)) {
+      await c.query('UPDATE pesanan SET kurir = COALESCE($2, kurir), resi = COALESCE($3, resi) WHERE id=$1',
+        [p.id, kurir || null, resi || null]);
+    }
 
     // Pembatalan mengembalikan stok.
     if (statusBaru === 'batal') {
@@ -125,4 +145,36 @@ async function ubahStatus(tokoId, pesananId, statusBaru) {
   });
 }
 
-module.exports = { STATUS, STATUS_LABEL, TRANSISI, list, hitungPerStatus, create, ubahStatus, PesananError };
+async function ubahBayar(tokoId, pesananId, lunas) {
+  const { rows: [p] } = await query(
+    `UPDATE pesanan SET status_bayar = $3::varchar, dibayar_at = CASE WHEN $3::varchar = 'lunas' THEN now() ELSE NULL END
+      WHERE toko_id=$1 AND id=$2 AND status <> 'batal' RETURNING kode`,
+    [tokoId, pesananId, lunas ? 'lunas' : 'belum']
+  );
+  if (!p) throw new PesananError('Pesanan tidak ditemukan atau sudah dibatalkan.');
+  if (lunas) await aktivitas.catat(tokoId, '💰', `Pembayaran pesanan #${p.kode} diterima`);
+  return p;
+}
+
+async function updateResi(tokoId, pesananId, { kurir, resi }) {
+  const { rowCount } = await query(
+    'UPDATE pesanan SET kurir=$3, resi=$4 WHERE toko_id=$1 AND id=$2', [tokoId, pesananId, kurir || null, resi || null]);
+  if (!rowCount) throw new PesananError('Pesanan tidak ditemukan.');
+}
+
+// Untuk halaman nota publik. Token 32 hex acak, jadi tidak bisa ditebak.
+async function nota(token) {
+  const { rows: [p] } = await query(
+    `SELECT p.*, t.nama AS toko_nama, t.kota AS toko_kota, t.no_wa AS toko_wa
+       FROM pesanan p JOIN toko t ON t.id = p.toko_id WHERE p.token = $1`, [token]);
+  if (!p) return null;
+  const [{ rows: items }, { rows: metode }] = await Promise.all([
+    query('SELECT nama_produk, harga, qty, subtotal FROM pesanan_item WHERE pesanan_id=$1 ORDER BY id', [p.id]),
+    query('SELECT nama, detail, keterangan FROM metode_pembayaran WHERE toko_id=$1 AND aktif ORDER BY id', [p.toko_id]),
+  ]);
+  return { pesanan: p, items, metode };
+}
+
+module.exports = {
+  STATUS, STATUS_LABEL, TRANSISI, list, hitungPerStatus, create, ubahStatus, ubahBayar, updateResi, nota, PesananError,
+};

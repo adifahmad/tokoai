@@ -77,6 +77,8 @@ module.exports = function (pool) {
   router.get('/pesanan/export', h(pesanan.exportCsv));
   router.post('/pesanan', h(pesanan.create));
   router.post('/pesanan/:id(\\d+)/status', h(pesanan.ubahStatus));
+  router.post('/pesanan/:id(\\d+)/bayar', h(pesanan.ubahBayar));
+  router.post('/pesanan/:id(\\d+)/resi', h(pesanan.updateResi));
 
   // Analitik AI
   router.get('/analitik', h(analitik.insight));
@@ -89,6 +91,8 @@ module.exports = function (pool) {
   router.post('/pengaturan', h(pengaturan.simpanProfil));
   router.get('/pengaturan/pembayaran', h(pengaturan.pembayaran));
   router.post('/pengaturan/pembayaran', h(pengaturan.simpanPembayaran));
+  router.post('/pengaturan/pembayaran/tambah', h(pengaturan.tambahPembayaran));
+  router.post('/pengaturan/pembayaran/:id(\\d+)/hapus', h(pengaturan.hapusPembayaran));
   router.get('/pengaturan/pengiriman', pengaturan.pengiriman);
   router.get('/pengaturan/paket', h(pengaturan.paket));
 

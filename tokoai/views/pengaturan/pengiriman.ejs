@@ -1,0 +1,20 @@
+<%- include('../partials/head') %>
+<div class="content-header"><div><h2>Pengaturan</h2><p>Kurir dan ongkir yang otomatis terisi saat membuat pesanan</p></div></div>
+<div class="content-scroll">
+  <form class="settings-card" method="post" action="/pengaturan/pengiriman">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h4>Kurir Pengiriman</h4>
+    <div class="form-grid-2">
+      <div class="form-row"><label for="s-kurir">Kurir yang dipakai</label><input id="s-kurir" name="kurir" value="<%= toko.kurir || '' %>" maxlength="160">
+        <div class="hint">Pisahkan dengan koma. Muncul sebagai pilihan di formulir pesanan.</div></div>
+      <div class="form-row"><label for="s-est">Estimasi Kirim<%= toko.kota ? ' (' + toko.kota + ')' : '' %></label><input id="s-est" name="estimasi_kirim" value="<%= toko.estimasi_kirim || '' %>" maxlength="60"></div>
+    </div>
+    <div class="form-grid-2">
+      <div class="form-row"><label for="s-ongkir">Ongkir default (Rp)</label><input id="s-ongkir" name="ongkir_default" type="number" min="0" value="<%= Number(toko.ongkir_default || 0) %>">
+        <div class="hint">Terisi otomatis di pesanan baru, tetap bisa diubah per pesanan.</div></div>
+      <div class="form-row"><label for="s-berat">Berat default per paket (gram)</label><input id="s-berat" name="berat_default" type="number" min="1" value="<%= toko.berat_default %>" required></div>
+    </div>
+    <button class="btn btn-primary" type="submit">Simpan Perubahan</button>
+  </form>
+</div>
+<%- include('../partials/foot') %>

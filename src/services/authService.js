@@ -4,10 +4,11 @@ const { query, withTransaction } = require('../config/db');
 const KATEGORI_AWAL = [
   ['Umum', '#C4740F'],
 ];
+// Detail (nomor rekening dsb.) diisi penjual sendiri di Pengaturan > Pembayaran.
 const PEMBAYARAN_AWAL = [
-  ['Transfer Bank', 'Verifikasi manual, 1x24 jam', true],
-  ['QRIS', 'Verifikasi otomatis', true],
-  ['COD (Bayar di Tempat)', 'Khusus wilayah tertentu', false],
+  ['Transfer Bank', 'Kirim bukti transfer lewat WhatsApp', true],
+  ['QRIS', 'Semua e-wallet & m-banking', false],
+  ['COD (Bayar di Tempat)', 'Bayar tunai ke kurir', false],
 ];
 
 async function register({ nama, email, password, namaToko }) {

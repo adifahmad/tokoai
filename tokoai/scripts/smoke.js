@@ -163,6 +163,86 @@ async function uji(nama, fn) {
     if (id) await a.req(`/pesanan/${id[1] || id[2]}/status`, { method: 'POST', form: { _csrf: csrf, status: 'batal' } });
   });
 
+  // ---------- Pembayaran & pengiriman ----------
+  const { pool: db } = require('../src/config/db');
+  let pesananBayar;
+  await uji('pengaturan: tambah, ubah, hapus metode pembayaran', async () => {
+    await a.req('/pengaturan/pembayaran/tambah', { method: 'POST', form: { _csrf: csrf, nama: 'DANA Uji', detail: '0812000111 a.n. Uji', keterangan: '' } });
+    let page = await a.req('/pengaturan/pembayaran');
+    assert.match(page.text, /DANA Uji/);
+    const blok = page.text.split('class="metode-item').find((x) => x.includes('value="DANA Uji"'));
+    const id = blok.match(/name="id" value="(\d+)"/)[1];
+    await a.req(`/pengaturan/pembayaran/${id}/hapus`, { method: 'POST', form: { _csrf: csrf } });
+    page = await a.req('/pengaturan/pembayaran');
+    assert.ok(!page.text.includes('DANA Uji'));
+  });
+
+  await uji('nomor WA toko divalidasi', async () => {
+    const t = await a.token('/pengaturan');
+    await a.req('/pengaturan', { method: 'POST', form: { _csrf: t, nama: 'Kriya Nusantara', ambang_stok: '5', no_wa: 'abc' } });
+    let { rows: [r] } = await db.query("SELECT no_wa FROM toko t JOIN users u ON u.id=t.user_id WHERE u.email='demo@tokoai.id'");
+    assert.notEqual(r.no_wa, 'abc');
+    await a.req('/pengaturan', { method: 'POST', form: { _csrf: t, nama: 'Kriya Nusantara', kategori_usaha: 'Batik & Kerajinan', kota: 'Yogyakarta', ambang_stok: '5', no_wa: '0812-3456-7890' } });
+    ({ rows: [r] } = await db.query("SELECT no_wa FROM toko t JOIN users u ON u.id=t.user_id WHERE u.email='demo@tokoai.id'"));
+    assert.equal(r.no_wa, '6281234567890');
+  });
+
+  await uji('pesanan menyimpan ongkir, kurir & metode bayar', async () => {
+    const pg = await a.req('/pesanan');
+    const pid = pg.text.match(/<option value="(\d+)" data-harga="(\d+)"/);
+    const metodeId = pg.text.match(/name="metode_bayar">[\s\S]*?<option value="(\d+)">/)[1];
+    await a.req('/pesanan', { method: 'POST', form: { _csrf: csrf, nama_pelanggan: 'Uji Bayar', kontak: '081299988877', produk_id: pid[1], qty: '1', ongkir: '12000', kurir: 'JNE', metode_bayar: metodeId } });
+    const { rows: [o] } = await db.query("SELECT * FROM pesanan WHERE nama_pelanggan='Uji Bayar' ORDER BY id DESC LIMIT 1");
+    assert.equal(Number(o.ongkir), 12000); assert.equal(o.kurir, 'JNE'); assert.ok(o.metode_bayar);
+    assert.equal(o.status_bayar, 'belum'); assert.match(o.token, /^[a-f0-9]{32}$/);
+    pesananBayar = o;
+    const list = await a.req('/pesanan?bayar=belum');
+    assert.match(list.text, /Uji Bayar/); assert.match(list.text, /wa\.me\/6281299988877/);
+  });
+
+  await uji('metode bayar milik toko lain ditolak', async () => {
+    const pg = await a.req('/pesanan');
+    const pid = pg.text.match(/<option value="(\d+)" data-harga/)[1];
+    const { rows: [m] } = await db.query("SELECT m.id FROM metode_pembayaran m JOIN toko t ON t.id=m.toko_id JOIN users u ON u.id=t.user_id WHERE u.email <> 'demo@tokoai.id' LIMIT 1");
+    await a.req('/pesanan', { method: 'POST', form: { _csrf: csrf, nama_pelanggan: 'Uji Metode Asing', produk_id: pid, qty: '1', metode_bayar: String(m.id) } });
+    const { rows } = await db.query("SELECT id FROM pesanan WHERE nama_pelanggan='Uji Metode Asing'");
+    assert.equal(rows.length, 0);
+  });
+
+  await uji('nota publik terbuka tanpa login, token salah 404', async () => {
+    const tamu = klien();
+    const r = await tamu.req(`/nota/${pesananBayar.token}`);
+    assert.equal(r.status, 200);
+    assert.match(r.text, /Menunggu pembayaran/); assert.match(r.text, /Total bayar/);
+    assert.match(r.text, /wa\.me\/6281234567890/);
+    const salah = await tamu.req('/nota/' + '0'.repeat(32));
+    assert.equal(salah.status, 404);
+  });
+
+  await uji('toko lain tidak bisa menandai lunas / mengisi resi', async () => {
+    const b = klien();
+    const tr = await b.token('/register');
+    await b.req('/register', { method: 'POST', form: { _csrf: tr, nama: 'Penyusup', namaToko: 'Toko Penyusup', email: `susup${Date.now()}@contoh.id`, password: 'rahasia123' } });
+    const t2 = await b.token('/pesanan');
+    await b.req(`/pesanan/${pesananBayar.id}/bayar`, { method: 'POST', form: { _csrf: t2, lunas: '1' } });
+    await b.req(`/pesanan/${pesananBayar.id}/resi`, { method: 'POST', form: { _csrf: t2, resi: 'BAJAK' } });
+    const { rows: [o] } = await db.query('SELECT status_bayar, resi FROM pesanan WHERE id=$1', [pesananBayar.id]);
+    assert.equal(o.status_bayar, 'belum'); assert.equal(o.resi, null);
+  });
+
+  await uji('tandai lunas, kirim dengan resi, nota ikut berubah', async () => {
+    await a.req(`/pesanan/${pesananBayar.id}/bayar`, { method: 'POST', form: { _csrf: csrf, lunas: '1' } });
+    await a.req(`/pesanan/${pesananBayar.id}/status`, { method: 'POST', form: { _csrf: csrf, status: 'diproses' } });
+    await a.req(`/pesanan/${pesananBayar.id}/status`, { method: 'POST', form: { _csrf: csrf, status: 'dikirim', kurir: 'SiCepat', resi: 'SC123456' } });
+    const { rows: [o] } = await db.query('SELECT status, status_bayar, kurir, resi FROM pesanan WHERE id=$1', [pesananBayar.id]);
+    assert.deepEqual([o.status, o.status_bayar, o.kurir, o.resi], ['dikirim', 'lunas', 'SiCepat', 'SC123456']);
+    const nota = await klien().req(`/nota/${pesananBayar.token}`);
+    assert.match(nota.text, /Lunas/); assert.match(nota.text, /SC123456/);
+    const list = await a.req('/pesanan?status=dikirim');
+    assert.match(list.text, /Kabari resi WA/);
+    await db.query("DELETE FROM pesanan WHERE nama_pelanggan='Uji Bayar'");
+  });
+
   // ---------- Paket Gratis / Premium ----------
   const { pool } = require('../src/config/db');
   const c = klien();

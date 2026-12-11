@@ -3,6 +3,7 @@ var express = require('express');
 var rateLimit = require('express-rate-limit');
 var h = require('../src/utils/asyncHandler');
 var auth = require('../src/controllers/authController');
+var pesanan = require('../src/controllers/pesananController');
 
 module.exports = function (pool) {
   var router = express.Router();
@@ -35,6 +36,10 @@ module.exports = function (pool) {
       : { email: 'demo@tokoai.id', password: process.env.SEED_PASSWORD || 'demo12345' };
     next();
   });
+
+  // nota pesanan untuk pembeli: publik, tapi alamatnya memakai token acak
+  var notaLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false });
+  router.get('/nota/:token([a-f0-9]{32})', notaLimiter, h(pesanan.nota));
 
   router.get('/healthz', h(async function (req, res) {
     await pool.query('SELECT 1');

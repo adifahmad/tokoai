@@ -51,10 +51,13 @@ function pilihBerbobot(items) {
        RETURNING id`, [u.id]);
     const tokoId = t.id;
 
-    for (const [n, k, a] of [['Transfer Bank (BCA, BRI, Mandiri)', 'Verifikasi manual, 1x24 jam', true],
-      ['QRIS', 'Verifikasi otomatis', true], ['COD (Bayar di Tempat)', 'Khusus wilayah Yogyakarta', false]]) {
-      await c.query('INSERT INTO metode_pembayaran (toko_id, nama, keterangan, aktif) VALUES ($1,$2,$3,$4)', [tokoId, n, k, a]);
+    for (const [n, d, k, a] of [
+      ['Transfer BCA', '1234567890 a.n. Kriya Nusantara (contoh)', 'Kirim bukti transfer lewat WhatsApp', true],
+      ['QRIS', 'Minta kode QRIS lewat WhatsApp', 'Semua e-wallet & m-banking', true],
+      ['COD (Bayar di Tempat)', 'Bayar tunai ke kurir', 'Khusus wilayah Yogyakarta', false]]) {
+      await c.query('INSERT INTO metode_pembayaran (toko_id, nama, detail, keterangan, aktif) VALUES ($1,$2,$3,$4,$5)', [tokoId, n, d, k, a]);
     }
+    await c.query("UPDATE toko SET kurir = 'JNE, J&T, SiCepat, Gosend', ongkir_default = 15000 WHERE id = $1", [tokoId]);
 
     const katId = {};
     for (const [nama, warna] of KATEGORI) {
@@ -99,9 +102,14 @@ function pilihBerbobot(items) {
 
         kode += 1;
         const { rows: [ps] } = await c.query(
-          `INSERT INTO pesanan (toko_id, kode, nama_pelanggan, kontak, total, status, created_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-          [tokoId, `TK-${kode}`, pilih(PELANGGAN), '08' + String(Math.floor(rand() * 1e10)).padStart(10, '0'), total, status, waktu]);
+          `INSERT INTO pesanan (toko_id, kode, nama_pelanggan, kontak, total, status, created_at,
+                                ongkir, metode_bayar, status_bayar, dibayar_at, kurir, resi)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+          [tokoId, `TK-${kode}`, pilih(PELANGGAN), '08' + String(Math.floor(rand() * 1e10)).padStart(10, '0'), total, status, waktu,
+           [9000, 12000, 15000, 18000, 22000][Math.floor(rand() * 5)], rand() < 0.7 ? 'Transfer BCA' : 'QRIS',
+           status === 'baru' || status === 'batal' ? 'belum' : 'lunas', status === 'baru' || status === 'batal' ? null : waktu,
+           ['dikirim', 'selesai'].includes(status) ? pilih(['JNE', 'J&T', 'SiCepat']) : null,
+           ['dikirim', 'selesai'].includes(status) ? 'JP' + String(Math.floor(rand() * 1e10)).padStart(10, '0') : null]);
         for (const [p, q] of items) {
           await c.query(
             `INSERT INTO pesanan_item (pesanan_id, produk_id, nama_produk, harga, qty, subtotal) VALUES ($1,$2,$3,$4,$5,$6)`,
