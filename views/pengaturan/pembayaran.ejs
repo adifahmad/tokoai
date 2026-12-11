@@ -29,27 +29,36 @@
 
   <section class="settings-card" id="qris-kartu">
     <h4>Gambar QRIS</h4>
-    <p class="hint" style="margin:-4px 0 14px">Unggah QRIS tokomu (foto/screenshot dari aplikasi bank atau penyedia QRIS). Gambarnya tampil di nota untuk metode yang namanya mengandung kata "QRIS".</p>
-    <div class="qris-atur">
-      <div class="qris-pratinjau">
-        <% if (qris) { %><img src="/pengaturan/qris?v=<%= qris.versi %>" alt="QRIS toko" id="qris-gambar">
-        <% } else { %><span id="qris-kosong">Belum ada gambar</span><% } %>
+    <% var qrisAktif = metode.some(function (m) { return m.aktif && /qris/i.test(m.nama); }); %>
+    <input type="file" id="qris-file" accept="image/png,image/jpeg,image/webp" hidden>
+    <% if (qris) { %>
+      <div class="qris-ada">
+        <img src="/pengaturan/qris?v=<%= qris.versi %>" alt="QRIS toko" class="qris-thumb">
+        <div class="qris-info">
+          <b><%= qrisAktif ? 'Tampil di nota pembeli' : 'Belum tampil di nota' %></b>
+          <p class="hint"><%= qrisAktif ? 'Muncul untuk pesanan dengan metode QRIS atau yang metodenya belum ditentukan.' : 'Aktifkan metode bernama "QRIS" di atas supaya gambar ini muncul di nota.' %></p>
+          <div class="qris-aksi">
+            <label class="btn btn-sm" for="qris-file">Ganti gambar</label>
+            <form method="post" action="/pengaturan/qris/hapus">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-ghost btn-sm metode-hapus" type="submit" data-konfirmasi-tombol="Hapus gambar QRIS?">Hapus</button>
+            </form>
+          </div>
+          <span class="hint" id="qris-status" role="status"></span>
+        </div>
       </div>
-      <div class="qris-tombol">
-        <label class="btn btn-primary btn-sm" for="qris-file"><%= qris ? 'Ganti gambar' : 'Pilih gambar QRIS' %></label>
-        <input type="file" id="qris-file" accept="image/png,image/jpeg,image/webp" hidden>
-        <span class="hint" id="qris-status"></span>
-        <% if (qris) { %>
-          <form method="post" action="/pengaturan/qris/hapus">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="btn btn-ghost btn-sm metode-hapus" type="submit" data-konfirmasi-tombol="Hapus gambar QRIS?">Hapus gambar</button>
-          </form>
-        <% } %>
-        <% if (!metode.some(function (m) { return m.aktif && /qris/i.test(m.nama); })) { %>
-          <p class="paste-info warn" style="margin:6px 0 0">Belum ada metode aktif bernama QRIS, jadi gambarnya belum tampil di nota.</p>
-        <% } %>
-      </div>
-    </div>
+    <% } else { %>
+      <label class="qris-unggah" for="qris-file" id="qris-zona">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+          <path d="M14 14h3v3M21 14v.01M14 21h3M21 18v3M17 21h.01"/>
+        </svg>
+        <b>Unggah gambar QRIS</b>
+        <span>Klik atau seret file ke sini · PNG/JPG, screenshot dari aplikasi bank juga bisa</span>
+        <span class="hint" id="qris-status" role="status"></span>
+      </label>
+      <% if (!qrisAktif) { %><p class="hint" style="margin-top:10px">Gambar tampil di nota kalau ada metode aktif bernama "QRIS".</p><% } %>
+    <% } %>
   </section>
 
   <% if (metode.length < maks) { %>

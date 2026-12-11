@@ -536,10 +536,9 @@
     });
     const keBlob = (canvas, tipe, mutu) => new Promise((ok) => canvas.toBlob(ok, tipe, mutu));
 
-    qrisFile.addEventListener('change', async () => {
-      const file = qrisFile.files[0];
-      qrisFile.value = '';
+    async function proses(file) {
       if (!file) return;
+      if (!/^image\//.test(file.type)) { status.textContent = 'File harus berupa gambar (PNG atau JPG).'; return; }
       if (file.size > 15 * 1024 * 1024) { status.textContent = 'File terlalu besar (maks. 15 MB).'; return; }
       status.textContent = 'Memproses gambar...';
       try {
@@ -564,6 +563,14 @@
       } catch (err) {
         status.textContent = err.message;
       }
-    });
+    }
+
+    qrisFile.addEventListener('change', () => { const f = qrisFile.files[0]; qrisFile.value = ''; proses(f); });
+    const zona = $('#qris-zona');
+    if (zona) {
+      ['dragenter', 'dragover'].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.add('seret'); }));
+      ['dragleave', 'drop'].forEach((ev) => zona.addEventListener(ev, () => zona.classList.remove('seret')));
+      zona.addEventListener('drop', (e) => { e.preventDefault(); proses(e.dataTransfer.files[0]); });
+    }
   }
 })();
