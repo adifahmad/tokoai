@@ -27,55 +27,25 @@
             <td class="mono row-head" data-label="" style="font-weight:600">#<%= o.kode %></td>
             <td data-label="Pelanggan"><%= o.nama_pelanggan %><% if (o.kontak) { %><div class="hint"><%= o.kontak %></div><% } %><% if (o.catatan) { %><div class="hint order-note"><%= o.catatan %></div><% } %></td>
             <td data-label="Produk"><%= o.produk %></td>
-            <td data-label="Total">
+            <td data-label="Total"><div class="sel-isi">
               <div class="mono"><%= fmt.rupiah(Number(o.total) + Number(o.ongkir)) %></div>
               <% if (Number(o.ongkir)) { %><div class="hint">termasuk ongkir <%= fmt.rupiah(o.ongkir) %></div><% } %>
               <% if (o.status !== 'batal') { %><span class="bayar-pill <%= o.status_bayar %>"><%= o.status_bayar === 'lunas' ? 'Lunas' : 'Belum bayar' %></span><% } %>
               <% if (o.metode_bayar) { %><div class="hint"><%= o.metode_bayar %></div><% } %>
-            </td>
-            <td data-label="Status"><span class="status-pill status-<%= o.status %>"><%= STATUS_LABEL[o.status] %></span>
-              <% if (o.kurir || o.resi) { %><div class="hint"><%= [o.kurir, o.resi].filter(Boolean).join(' · ') %></div><% } %></td>
+            </div></td>
+            <td data-label="Status"><div class="sel-isi"><span class="status-pill status-<%= o.status %>"><%= STATUS_LABEL[o.status] %></span>
+              <% if (o.kurir || o.resi) { %><div class="hint"><%= [o.kurir, o.resi].filter(Boolean).join(' · ') %></div><% } %></div></td>
             <td class="muted" data-label="Tanggal"><%= fmt.tanggal(o.created_at) %></td>
             <td data-label="Aksi" class="aksi-cell">
-              <% var kembali = belumBayar ? 'belum-bayar' : (status || ''); %>
-              <% if (lanjut.length) { %>
-                <form class="status-form" method="post" action="/pesanan/<%= o.id %>/status">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <input type="hidden" name="kembali" value="<%= kembali %>">
-                  <select name="status" aria-label="Ubah status">
-                    <% lanjut.forEach(function (s) { %><option value="<%= s %>"><%= STATUS_LABEL[s] %></option><% }) %>
-                  </select>
-                  <% if (lanjut.indexOf('dikirim') >= 0) { %>
-                    <input name="kurir" value="<%= o.kurir || '' %>" list="kurir-list" maxlength="60" placeholder="Kurir" aria-label="Kurir" class="input-kecil">
-                    <input name="resi" maxlength="60" placeholder="No. resi" aria-label="Nomor resi" class="input-kecil">
-                  <% } %>
-                  <button class="btn btn-sm" type="submit">Ubah</button>
-                </form>
-              <% } %>
-              <% if (o.status === 'dikirim' && !o.resi) { %>
-                <form class="status-form" method="post" action="/pesanan/<%= o.id %>/resi">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <input type="hidden" name="kembali" value="<%= kembali %>">
-                  <input name="kurir" value="<%= o.kurir || '' %>" list="kurir-list" maxlength="60" placeholder="Kurir" aria-label="Kurir" class="input-kecil">
-                  <input name="resi" maxlength="60" placeholder="No. resi" aria-label="Nomor resi" class="input-kecil" required>
-                  <button class="btn btn-sm" type="submit">Simpan resi</button>
-                </form>
-              <% } %>
-              <div class="aksi-links">
-                <% if (o.status !== 'batal') { %>
-                  <form method="post" action="/pesanan/<%= o.id %>/bayar">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <input type="hidden" name="kembali" value="<%= kembali %>">
-                    <input type="hidden" name="lunas" value="<%= o.status_bayar === 'lunas' ? '0' : '1' %>">
-                    <% if (o.status_bayar === 'lunas') { %>
-                      <button class="link-btn" type="submit">Batalkan lunas</button>
-                    <% } else { %>
-                      <button class="link-btn kuat" type="submit">Tandai lunas</button>
-                    <% } %>
-                  </form>
-                <% } %>
-                <% if (o.waTagih) { %><a class="link-btn wa" href="<%= o.waTagih %>" target="_blank" rel="noopener">Kirim tagihan WA</a><% } %>
-                <% if (o.waResi) { %><a class="link-btn wa" href="<%= o.waResi %>" target="_blank" rel="noopener">Kabari resi WA</a><% } %>
+              <% var dataKelola = {
+                   id: o.id, kode: o.kode, nama: o.nama_pelanggan, total: fmt.rupiah(Number(o.total) + Number(o.ongkir)),
+                   status: o.status, statusLabel: STATUS_LABEL[o.status],
+                   lanjut: lanjut.map(function (s) { return { v: s, l: STATUS_LABEL[s] }; }),
+                   bayar: o.status_bayar, metode: o.metode_bayar || '', kurir: o.kurir || '', resi: o.resi || '',
+                   waTagih: o.waTagih, waResi: o.waResi, nota: o.linkNota, adaWa: o.adaWa
+                 }; %>
+              <div class="sel-isi">
+                <button class="btn btn-sm" type="button" data-kelola="<%= JSON.stringify(dataKelola) %>">Kelola</button>
                 <a class="link-btn" href="<%= o.linkNota %>" target="_blank" rel="noopener">Nota</a>
               </div>
             </td>
@@ -86,6 +56,70 @@
   </div>
   <% } %>
   <datalist id="kurir-list"><% kurirList.forEach(function (k) { %><option value="<%= k %>"><% }) %></datalist>
+</div>
+
+<div class="modal-overlay" id="modal-kelola">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div><h3 id="k-judul">Pesanan</h3><div class="hint" id="k-sub"></div></div>
+      <button class="modal-close" type="button" data-close aria-label="Tutup">✕</button>
+    </div>
+    <div class="modal-body kelola">
+      <% var kembali = belumBayar ? 'belum-bayar' : (status || ''); %>
+      <section class="kelola-bagian" id="k-status">
+        <h4>Status pesanan</h4>
+        <form method="post" id="k-form-status">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="kembali" value="<%= kembali %>">
+          <div class="kelola-baris">
+            <span class="status-pill" id="k-status-pill"></span>
+            <span class="kelola-panah">→</span>
+            <select name="status" id="k-status-pilih" aria-label="Status baru"></select>
+          </div>
+          <div class="form-grid-2" id="k-kirim-isian" hidden>
+            <div class="form-row"><label for="k-kurir1">Kurir</label><input id="k-kurir1" name="kurir" list="kurir-list" maxlength="60"></div>
+            <div class="form-row"><label for="k-resi1">No. resi</label><input id="k-resi1" name="resi" maxlength="60"></div>
+          </div>
+          <button class="btn btn-primary btn-sm" type="submit">Simpan status</button>
+        </form>
+        <p class="hint" id="k-status-akhir" hidden>Pesanan ini sudah <b id="k-status-teks"></b>, statusnya tidak bisa diubah lagi.</p>
+      </section>
+
+      <section class="kelola-bagian" id="k-bayar">
+        <h4>Pembayaran</h4>
+        <form method="post" id="k-form-bayar" class="kelola-baris">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="kembali" value="<%= kembali %>">
+          <input type="hidden" name="lunas" id="k-lunas">
+          <div><span class="bayar-pill" id="k-bayar-pill"></span> <span class="hint" id="k-metode"></span></div>
+          <button class="btn btn-sm" type="submit" id="k-bayar-btn"></button>
+        </form>
+      </section>
+
+      <section class="kelola-bagian" id="k-resi">
+        <h4>Pengiriman</h4>
+        <form method="post" id="k-form-resi">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="kembali" value="<%= kembali %>">
+          <div class="form-grid-2">
+            <div class="form-row"><label for="k-kurir2">Kurir</label><input id="k-kurir2" name="kurir" list="kurir-list" maxlength="60"></div>
+            <div class="form-row"><label for="k-resi2">No. resi</label><input id="k-resi2" name="resi" maxlength="60" required></div>
+          </div>
+          <button class="btn btn-sm" type="submit">Simpan resi</button>
+        </form>
+      </section>
+
+      <section class="kelola-bagian">
+        <h4>Kirim ke pembeli</h4>
+        <div class="kelola-aksi">
+          <a class="btn btn-wa" id="k-wa-tagih" target="_blank" rel="noopener">Kirim tagihan via WhatsApp</a>
+          <a class="btn btn-wa" id="k-wa-resi" target="_blank" rel="noopener">Kabari resi via WhatsApp</a>
+          <a class="btn" id="k-nota" target="_blank" rel="noopener">Buka nota</a>
+        </div>
+        <p class="hint" id="k-tanpa-wa" hidden>Kontak pembeli bukan nomor HP, jadi tombol WhatsApp tidak tersedia. Bagikan link nota secara manual.</p>
+      </section>
+    </div>
+  </div>
 </div>
 
 <div class="modal-overlay" id="modal-pesanan">

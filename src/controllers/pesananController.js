@@ -24,6 +24,7 @@ exports.index = async (req, res) => {
     o.linkNota = link;
     o.waTagih = o.status !== 'batal' && o.status_bayar === 'belum' ? pesanWa.tagihan(req.toko, o, metode, link) : null;
     o.waResi = o.status === 'dikirim' ? pesanWa.resi(req.toko, o, link) : null;
+    o.adaWa = !!require('../utils/whatsapp').nomor(o.kontak);
   });
   res.render('pesanan/index', {
     title: 'Pesanan', section: 'pesanan', sub: belumBayar ? 'belum-bayar' : status || 'semua', status, belumBayar, pesanan, perStatus,

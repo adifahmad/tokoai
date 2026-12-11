@@ -90,8 +90,8 @@ async function uji(nama, fn) {
     const page = await a.req('/produk?cari=Smoke');
     assert.match(page.text, /Sisa 1</);
     const list = await a.req('/pesanan?status=baru');
-    const m = list.text.match(/action="\/pesanan\/(\d+)\/status"[\s\S]*?Pelanggan Uji|Pelanggan Uji[\s\S]*?action="\/pesanan\/(\d+)\/status"/);
-    assert.ok(m, 'pesanan tidak muncul'); pesananId = m[1] || m[2];
+    const m = list.text.match(/Pelanggan Uji[\s\S]*?data-kelola="\{&#34;id&#34;:(\d+)/);
+    assert.ok(m, 'pesanan tidak muncul'); pesananId = m[1];
   });
 
   await uji('pesanan melebihi stok ditolak', async () => {
@@ -239,7 +239,7 @@ async function uji(nama, fn) {
     const nota = await klien().req(`/nota/${pesananBayar.token}`);
     assert.match(nota.text, /Lunas/); assert.match(nota.text, /SC123456/);
     const list = await a.req('/pesanan?status=dikirim');
-    assert.match(list.text, /Kabari resi WA/);
+    assert.match(list.text, /waResi&#34;:&#34;https:\/\/wa\.me\//);
     await db.query("DELETE FROM pesanan WHERE nama_pelanggan='Uji Bayar'");
   });
 

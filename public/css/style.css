@@ -733,15 +733,23 @@ body { height: 100dvh; }
 .bayar-pill.belum { background: var(--marigold-pale); color: var(--marigold-deep); }
 .status-tab.tab-bayar { margin-left: auto; color: var(--marigold-deep); }
 .status-tab.tab-bayar.active { background: var(--marigold); color: var(--plum); }
-.aksi-cell { min-width: 230px; }
-.aksi-cell .status-form { flex-wrap: wrap; margin-bottom: 6px; }
-.input-kecil { width: 92px; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border-mid); font-family: inherit; font-size: 12px; background: var(--white); }
-.aksi-links { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-.aksi-links form { display: inline; }
+.aksi-cell { white-space: nowrap; }
+.aksi-cell .btn { margin-right: 10px; }
 .link-btn { background: none; border: none; padding: 2px 0; font-family: inherit; font-size: 12px; font-weight: 600; color: var(--plum-light); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.link-btn.kuat { color: var(--sage); }
-.link-btn.wa { color: #1E8E4E; }
 .link-btn:hover { color: var(--plum); }
+.kelola { padding-top: 6px; }
+.kelola-bagian { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.kelola-bagian:last-child { border-bottom: none; padding-bottom: 4px; }
+.kelola-bagian h4 { font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 0 0 10px; }
+.kelola-baris { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+#k-form-bayar.kelola-baris { margin-bottom: 0; }
+.kelola-baris select { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-mid); font-family: inherit; font-size: 13px; background: var(--white); }
+.kelola-panah { color: var(--text-muted); }
+.kelola-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+.kelola-aksi .btn { text-decoration: none; }
+.btn-wa { background: #1E8E4E; border-color: #1E8E4E; color: #fff; }
+.btn-wa:hover { background: #17743F; color: #fff; }
+.modal-head .hint { margin-top: 2px; }
 .order-sum { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; font-size: 12.5px; color: var(--text-muted); }
 .order-sum > div { display: flex; justify-content: space-between; padding: 2px 0; }
 .order-sum-total { color: var(--text); font-weight: 700; padding-top: 6px !important; align-items: center; }
@@ -781,9 +789,8 @@ body.nota-page { background: var(--cream); min-height: 100vh; padding: 32px 16px
   .nota-aksi, .nota-metode .btn, .toast { display: none !important; }
 }
 @media (max-width: 820px) {
-  .aksi-cell { min-width: 0; }
-  table.responsive td.aksi-cell { flex-direction: column; align-items: flex-end; }
-  .aksi-links { justify-content: flex-end; }
+  .kelola-aksi .btn { flex: 1 1 100%; justify-content: center; }
+  table.responsive .sel-isi { text-align: right; }
   .status-tab.tab-bayar { margin-left: 0; }
 }
 

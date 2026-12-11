@@ -472,4 +472,55 @@
       }
     });
   }
+  // ---------- Pesanan: jendela Kelola ----------
+  const kelola = $('#modal-kelola');
+  if (kelola) {
+    const tampil = (el, ya) => { el.hidden = !ya; };
+    $$('[data-kelola]').forEach((btn) => btn.addEventListener('click', () => {
+      const d = JSON.parse(btn.dataset.kelola);
+      $('#k-judul').textContent = `Pesanan #${d.kode}`;
+      $('#k-sub').textContent = `${d.nama} · ${d.total}`;
+
+      // status
+      const pill = $('#k-status-pill');
+      pill.className = `status-pill status-${d.status}`; pill.textContent = d.statusLabel;
+      const pilih = $('#k-status-pilih');
+      pilih.innerHTML = '';
+      d.lanjut.forEach((s) => pilih.append(new Option(s.l, s.v)));
+      const formStatus = $('#k-form-status');
+      formStatus.action = `/pesanan/${d.id}/status`;
+      tampil(formStatus, d.lanjut.length > 0);
+      tampil($('#k-status-akhir'), d.lanjut.length === 0);
+      $('#k-status-teks').textContent = d.statusLabel.toLowerCase();
+      $('#k-kurir1').value = d.kurir; $('#k-resi1').value = d.resi;
+      const cekKirim = () => tampil($('#k-kirim-isian'), pilih.value === 'dikirim');
+      pilih.onchange = cekKirim; cekKirim();
+
+      // pembayaran
+      tampil($('#k-bayar'), d.status !== 'batal');
+      $('#k-form-bayar').action = `/pesanan/${d.id}/bayar`;
+      const lunas = d.bayar === 'lunas';
+      const bp = $('#k-bayar-pill');
+      bp.className = `bayar-pill ${d.bayar}`; bp.textContent = lunas ? 'Lunas' : 'Belum bayar';
+      $('#k-metode').textContent = d.metode;
+      $('#k-lunas').value = lunas ? '0' : '1';
+      const bb = $('#k-bayar-btn');
+      bb.textContent = lunas ? 'Batalkan lunas' : 'Tandai lunas';
+      bb.className = lunas ? 'btn btn-sm btn-ghost' : 'btn btn-sm btn-primary';
+
+      // resi (setelah dikirim)
+      tampil($('#k-resi'), d.status === 'dikirim' || d.status === 'selesai');
+      $('#k-form-resi').action = `/pesanan/${d.id}/resi`;
+      $('#k-kurir2').value = d.kurir; $('#k-resi2').value = d.resi;
+
+      // WhatsApp & nota
+      const wa = (el, url) => { tampil(el, !!url); if (url) el.href = url; };
+      wa($('#k-wa-tagih'), d.waTagih);
+      wa($('#k-wa-resi'), d.waResi);
+      $('#k-nota').href = d.nota;
+      tampil($('#k-tanpa-wa'), !d.adaWa && d.status !== 'batal');
+
+      kelola.classList.add('open');
+    }));
+  }
 })();
