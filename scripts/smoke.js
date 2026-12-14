@@ -269,6 +269,25 @@ async function uji(nama, fn) {
     await db.query("DELETE FROM pesanan WHERE nama_pelanggan='Uji Bayar'");
   });
 
+  await uji('tool AI baru jalan & tidak bocor ke toko lain', async () => {
+    const tools = require('../src/services/ai/tools');
+    const { rows: [demo] } = await db.query("SELECT t.id FROM toko t JOIN users u ON u.id=t.user_id WHERE u.email='demo@tokoai.id'");
+    const { rows: [lain] } = await db.query("SELECT t.id FROM toko t JOIN users u ON u.id=t.user_id WHERE u.email <> 'demo@tokoai.id' LIMIT 1");
+    const { rows: [ps] } = await db.query('SELECT kode FROM pesanan WHERE toko_id=$1 ORDER BY id DESC LIMIT 1', [demo.id]);
+    for (const [nama, args] of [['ringkasan_hari_ini', '{}'], ['tren_produk', '{"hari":1}'], ['tren_produk', '{"hari":"abc"}'],
+      ['penjualan_harian', '{"hari":500}'], ['status_pembayaran', '{}'], ['pelanggan_teratas', '{}'],
+      ['penjualan_per_kategori', '{}'], ['produk_tidak_laku', '{}']]) {
+      const r = await tools.jalankan(demo.id, nama, args);
+      assert.ok(r && !r.error, `${nama} gagal`);
+    }
+    const sendiri = await tools.jalankan(demo.id, 'detail_pesanan', JSON.stringify({ kode: ps.kode }));
+    assert.equal(sendiri.ditemukan, true);
+    const bocor = await tools.jalankan(lain.id, 'detail_pesanan', JSON.stringify({ kode: ps.kode }));
+    assert.ok(!bocor.ditemukan || bocor.pelanggan !== sendiri.pelanggan || bocor.subtotal !== sendiri.subtotal);
+    const { rows: [punyaLain] } = await db.query('SELECT 1 FROM pesanan WHERE toko_id=$1 AND kode=$2', [lain.id, ps.kode]);
+    if (!punyaLain) assert.equal(bocor.ditemukan, false);
+  });
+
   // ---------- Paket Gratis / Premium ----------
   const { pool } = require('../src/config/db');
   const c = klien();
