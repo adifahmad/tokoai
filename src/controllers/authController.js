@@ -1,4 +1,9 @@
 const authService = require('../services/authService');
+const resetService = require('../services/resetPasswordService');
+const emailService = require('../services/emailService');
+const paketCfg = require('../config/paket');
+const wa = require('../utils/whatsapp');
+const urlAplikasi = require('../utils/urlAplikasi');
 const { teks } = require('../utils/validate');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -14,14 +19,17 @@ function simpanSesi(req, user) {
   });
 }
 
-exports.showLogin = (req, res) => res.render('auth/login', { title: 'Masuk', error: null, email: '' });
+exports.showLogin = (req, res) => res.render('auth/login', {
+  title: 'Masuk', error: null, email: '',
+  info: req.query.reset === '1' ? 'Password berhasil diganti. Silakan masuk dengan password baru.' : null,
+});
 
 exports.login = async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   const user = email && password ? await authService.login(email, password) : null;
   if (!user) {
-    return res.status(401).render('auth/login', { title: 'Masuk', error: 'Email atau password salah.', email });
+    return res.status(401).render('auth/login', { title: 'Masuk', error: 'Email atau password salah.', email, info: null });
   }
   await simpanSesi(req, user);
   res.redirect('/');
@@ -59,3 +67,74 @@ exports.logout = (req, res, next) => {
     res.redirect('/login');
   });
 };
+
+// ---------- Lupa password ----------
+const viewLupa = (extra) => ({
+  title: 'Lupa password', email: '', terkirim: false, error: null,
+  emailAktif: emailService.isEnabled(), ...extra,
+});
+
+// Link WhatsApp ke admin untuk jalur cadangan (kalau email belum aktif / tidak masuk).
+function waAdmin(email) {
+  return wa.link(paketCfg.waAdmin, `Halo admin TokoAI, saya lupa password akun dengan email ${email || '(isi email kamu)'}. Mohon dibantu reset.`);
+}
+
+exports.showLupa = (req, res) => res.render('auth/lupa-password', viewLupa({ waAdmin: waAdmin('') }));
+
+exports.lupa = async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 160);
+  if (!EMAIL_RE.test(email)) {
+    return res.status(422).render('auth/lupa-password', viewLupa({ email, error: 'Format email tidak valid.', waAdmin: waAdmin('') }));
+  }
+  if (emailService.isEnabled()) {
+    const user = await resetService.cariUserByEmail(email);
+    const base = urlAplikasi(req);
+    if (user && base && await resetService.bolehKirimEmail(user.id)) {
+      const { token, menit } = await resetService.buatToken(user.id, 'email');
+      const link = `${base}/reset-password/${token}`;
+      try {
+        await emailService.kirim({
+          ke: user.email,
+          judul: 'Reset password TokoAI',
+          teks: `Halo ${user.nama},\n\nKlik link ini untuk membuat password baru (berlaku ${menit} menit):\n${link}\n\nKalau kamu tidak meminta reset password, abaikan email ini. Password lamamu tetap aman.\n\nTokoAI`,
+          html: `<p>Halo ${escapeHtml(user.nama)},</p><p>Klik tombol di bawah untuk membuat password baru. Link berlaku <b>${menit} menit</b>.</p>
+<p><a href="${link}" style="display:inline-block;background:#4A2545;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700">Buat password baru</a></p>
+<p style="color:#666;font-size:13px">Atau buka: ${link}</p>
+<p style="color:#666;font-size:13px">Kalau kamu tidak meminta reset password, abaikan email ini. Password lamamu tetap aman.</p><p>TokoAI</p>`,
+        });
+      } catch (err) {
+        console.error('[lupa-password] email gagal:', err.code || '-', err.message);
+      }
+    } else if (user && !base) {
+      console.error('[lupa-password] APP_URL belum diset, email reset tidak dikirim.');
+    }
+  }
+  // Jawaban selalu sama, supaya halaman ini tidak bisa dipakai untuk mengecek email mana yang terdaftar.
+  res.render('auth/lupa-password', viewLupa({ email, terkirim: true, waAdmin: waAdmin(email) }));
+};
+
+exports.showReset = async (req, res) => {
+  const akun = await resetService.periksa(req.params.token);
+  res.render('auth/reset-password', { title: 'Buat password baru', valid: Boolean(akun), email: akun ? akun.email : '', token: req.params.token, errors: [] });
+};
+
+exports.reset = async (req, res) => {
+  const password = String(req.body.password || '');
+  const konfirmasi = String(req.body.konfirmasi || '');
+  const errors = [];
+  if (password.length < 8) errors.push('Password minimal 8 karakter.');
+  if (password.length > 200) errors.push('Password terlalu panjang.');
+  if (password !== konfirmasi) errors.push('Konfirmasi password tidak sama.');
+  const akun = await resetService.periksa(req.params.token);
+  if (!akun) return res.status(410).render('auth/reset-password', { title: 'Buat password baru', valid: false, email: '', token: '', errors: [] });
+  if (errors.length) {
+    return res.status(422).render('auth/reset-password', { title: 'Buat password baru', valid: true, email: akun.email, token: req.params.token, errors });
+  }
+  const hasil = await resetService.gantiPassword(req.params.token, password);
+  if (!hasil) return res.status(410).render('auth/reset-password', { title: 'Buat password baru', valid: false, email: '', token: '', errors: [] });
+  res.redirect('/login?reset=1');
+};
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}

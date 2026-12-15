@@ -59,6 +59,13 @@
     if (!confirm(f.dataset.konfirmasi)) e.preventDefault();
   }));
 
+  // Salin isi input (mis. link reset password di halaman admin).
+  $$('[data-salin-dari]').forEach((b) => b.addEventListener('click', async () => {
+    const input = document.getElementById(b.dataset.salinDari);
+    try { await navigator.clipboard.writeText(input.value); b.textContent = 'Tersalin'; }
+    catch { input.select(); b.textContent = 'Tekan Ctrl+C'; }
+  }));
+
   // Tombol hapus di dalam form (formaction) yang butuh konfirmasi.
   $$('[data-konfirmasi-tombol]').forEach((b) => b.addEventListener('click', (e) => {
     if (!confirm(b.dataset.konfirmasiTombol)) e.preventDefault();
@@ -286,7 +293,19 @@
           b.textContent = bagian.slice(2, -2);
           el.appendChild(b);
         } else if (bagian) {
-          el.appendChild(document.createTextNode(bagian));
+          // URL http/https dijadikan link; teks lain tetap teks biasa (tidak pernah diparse sebagai HTML).
+          bagian.split(/(https?:\/\/[^\s<>"')\]]+)/).forEach((pot) => {
+            if (/^https?:\/\//.test(pot)) {
+              const url = pot.replace(/[.,;:!?]+$/, '');
+              const a = document.createElement('a');
+              a.href = url; a.textContent = url; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
+              a.className = 'chat-link';
+              el.appendChild(a);
+              if (url.length < pot.length) el.appendChild(document.createTextNode(pot.slice(url.length)));
+            } else if (pot) {
+              el.appendChild(document.createTextNode(pot));
+            }
+          });
         }
       });
     });

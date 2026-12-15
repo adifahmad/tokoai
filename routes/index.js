@@ -30,7 +30,9 @@ module.exports = function (pool) {
 
   // Info akun demo di halaman login (akun ini memang untuk dicoba publik).
   // Set TAMPILKAN_AKUN_DEMO=false untuk menyembunyikannya.
+  var paketCfg = require('../src/config/paket');
   router.use(function (req, res, next) {
+    res.locals.paketInfo = { harga: paketCfg.hargaBulanan, hariCoba: paketCfg.hariMasaCoba, maksProduk: paketCfg.BATAS.gratis.maksProduk };
     res.locals.demo = process.env.TAMPILKAN_AKUN_DEMO === 'false'
       ? null
       : { email: 'demo@tokoai.id', password: process.env.SEED_PASSWORD || 'demo12345' };
@@ -52,6 +54,25 @@ module.exports = function (pool) {
   router.get('/register', guestOnly, auth.showRegister);
   router.post('/register', guestOnly, h(auth.register));
   router.post('/logout', auth.logout);
+
+  // Lupa password. Dibatasi per IP supaya tidak dipakai untuk spam email.
+  var lupaLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: function (req, res) {
+      res.status(429).render('auth/lupa-password', {
+        title: 'Lupa password', email: '', terkirim: false, emailAktif: true, waAdmin: null,
+        error: 'Terlalu banyak permintaan. Coba lagi dalam 15 menit.',
+      });
+    },
+  });
+  var resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+  router.get('/lupa-password', guestOnly, auth.showLupa);
+  router.post('/lupa-password', guestOnly, lupaLimiter, h(auth.lupa));
+  router.get('/reset-password/:token([a-f0-9]{64})', resetLimiter, h(auth.showReset));
+  router.post('/reset-password/:token([a-f0-9]{64})', resetLimiter, h(auth.reset));
 
   return router;
 };

@@ -103,6 +103,7 @@ module.exports = function (pool) {
   router.get('/admin', admin.wajibAdmin, h(admin.index));
   router.post('/admin/toko/:id(\\d+)/premium', admin.wajibAdmin, h(admin.aktifkan));
   router.post('/admin/toko/:id(\\d+)/cabut', admin.wajibAdmin, h(admin.cabut));
+  router.post('/admin/toko/:id(\\d+)/reset-password', admin.wajibAdmin, h(admin.linkReset));
   router.post('/pengaturan/pengiriman', h(pengaturan.simpanPengiriman));
 
   // API (dipanggil lewat fetch dari browser)

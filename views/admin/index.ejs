@@ -3,6 +3,17 @@
   <div><h2>Kelola Toko</h2><p><%= ringkas.total %> toko terdaftar, <%= ringkas.premiumBayar %> Premium berbayar, <%= ringkas.masaCoba %> masa coba</p></div>
 </div>
 <div class="content-scroll">
+  <% if (linkReset) { %>
+    <section class="panel link-reset">
+      <div class="panel-title">Link reset password untuk <%= linkReset.toko %></div>
+      <p class="hint">Untuk <b><%= linkReset.email %></b>. Berlaku 24 jam, sekali pakai, dan hanya ditampilkan sekarang. Kirim hanya ke pemilik akun, setelah kamu yakin yang meminta memang dia.</p>
+      <div class="link-reset-baris">
+        <input type="text" readonly value="<%= linkReset.url %>" id="link-reset-url" aria-label="Link reset password">
+        <button class="btn btn-sm" type="button" data-salin-dari="link-reset-url">Salin</button>
+        <% if (linkReset.wa) { %><a class="btn btn-sm btn-wa" href="<%= linkReset.wa %>" target="_blank" rel="noopener">Kirim via WhatsApp</a><% } %>
+      </div>
+    </section>
+  <% } %>
   <div class="home-stats" style="grid-template-columns:repeat(3,1fr)">
     <div class="home-stat"><span class="home-stat-label">Toko terdaftar</span><span class="home-stat-value"><%= ringkas.total %></span></div>
     <div class="home-stat"><span class="home-stat-label">Premium berbayar</span><span class="home-stat-value"><%= ringkas.premiumBayar %></span></div>
@@ -41,6 +52,10 @@
                   <button class="btn btn-sm btn-danger" type="submit">Cabut</button>
                 </form>
               <% } %>
+              <form method="post" action="/admin/toko/<%= t.id %>/reset-password" style="margin-top:6px" data-konfirmasi="Buat link reset password untuk <%= t.email %>? Link lama yang belum dipakai otomatis batal.">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="link-btn" type="submit">Link reset password</button>
+              </form>
               <% } else { %><span class="hint">—</span><% } %>
             </td>
           </tr>

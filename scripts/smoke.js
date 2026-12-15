@@ -288,6 +288,62 @@ async function uji(nama, fn) {
     if (!punyaLain) assert.equal(bocor.ditemukan, false);
   });
 
+  // ---------- Lupa password ----------
+  await uji('lupa password: jawaban sama untuk email terdaftar & tidak', async () => {
+    const tamu = klien();
+    const login = await tamu.req('/login');
+    assert.match(login.text, /href="\/lupa-password"/);
+    const t1 = await tamu.token('/lupa-password');
+    const ada = await tamu.req('/lupa-password', { method: 'POST', form: { _csrf: t1, email: 'demo@tokoai.id' } });
+    const t2 = await tamu.token('/lupa-password');
+    const tidak = await tamu.req('/lupa-password', { method: 'POST', form: { _csrf: t2, email: 'tidakada@contoh.id' } });
+    const isi = (x) => x.text.replace(/demo@tokoai\.id|tidakada@contoh\.id|name="_csrf" value="[a-f0-9]+"|content="[a-f0-9]{30,}"/g, '');
+    assert.equal(ada.status, 200); assert.equal(tidak.status, 200);
+    assert.equal(isi(ada), isi(tidak));
+  });
+
+  await uji('reset password: sekali pakai, kedaluwarsa ditolak, sesi lama keluar', async () => {
+    const reset = require('../src/services/resetPasswordService');
+    const email = `reset${Date.now()}@contoh.id`;
+    const lama = klien();
+    const tr = await lama.token('/register');
+    await lama.req('/register', { method: 'POST', form: { _csrf: tr, nama: 'Uji Reset', namaToko: 'Toko Reset', email, password: 'passwordlama1' } });
+    assert.equal((await lama.req('/produk')).status, 200);
+    const { rows: [u] } = await db.query('SELECT id FROM users WHERE email=$1', [email]);
+
+    const salah = await klien().req('/reset-password/' + '0'.repeat(64));
+    assert.match(salah.text, /tidak berlaku/);
+
+    // kedaluwarsa
+    const exp = await reset.buatToken(u.id, 'email');
+    await db.query("UPDATE reset_password SET kedaluwarsa = now() - interval '1 minute' WHERE user_id=$1", [u.id]);
+    assert.match((await klien().req('/reset-password/' + exp.token)).text, /tidak berlaku/);
+
+    const { token } = await reset.buatToken(u.id, 'email');
+    const tamu = klien();
+    const form = await tamu.req('/reset-password/' + token);
+    assert.match(form.text, /Buat password baru/);
+    const tk = await tamu.token('/reset-password/' + token);
+    const beda = await tamu.req('/reset-password/' + token, { method: 'POST', form: { _csrf: tk, password: 'passwordbaru1', konfirmasi: 'lain12345' } });
+    assert.equal(beda.status, 422);
+    const ok = await tamu.req('/reset-password/' + token, { method: 'POST', form: { _csrf: tk, password: 'passwordbaru1', konfirmasi: 'passwordbaru1' } });
+    assert.equal(ok.status, 302); assert.match(ok.headers.get('location'), /\/login\?reset=1/);
+    // link tidak bisa dipakai lagi
+    const ulang = await tamu.req('/reset-password/' + token, { method: 'POST', form: { _csrf: tk, password: 'passwordketiga1', konfirmasi: 'passwordketiga1' } });
+    assert.equal(ulang.status, 410);
+    // sesi lama di perangkat lain ikut keluar
+    assert.equal((await lama.req('/produk')).status, 302);
+    // password lama ditolak, password baru diterima
+    const k = klien();
+    let tl = await k.token('/login');
+    assert.equal((await k.req('/login', { method: 'POST', form: { _csrf: tl, email, password: 'passwordlama1' } })).status, 401);
+    tl = await k.token('/login');
+    assert.equal((await k.req('/login', { method: 'POST', form: { _csrf: tl, email, password: 'passwordbaru1' } })).status, 302);
+    // database hanya menyimpan hash token
+    const { rows } = await db.query('SELECT token_hash FROM reset_password WHERE user_id=$1', [u.id]);
+    assert.ok(rows.every((r) => r.token_hash !== token));
+  });
+
   // ---------- Paket Gratis / Premium ----------
   const { pool } = require('../src/config/db');
   const c = klien();

@@ -1,0 +1,26 @@
+<% var info = typeof paketInfo !== 'undefined' ? paketInfo : { harga: 49000, hariCoba: 14, maksProduk: 30 }; %>
+<div class="sc">
+  <div class="sc-demo" aria-label="Contoh: chat pembeli diubah TokoAI menjadi pesanan">
+    <div class="sc-chat">
+      <span class="sc-chat-nama">Nadia · WhatsApp</span>
+      Kak mau order outer batik 1 sama anting rotan 2 pasang ya, kirim ke Cibinong 🙏
+      <span class="sc-chat-jam">09.41 ✓✓</span>
+    </div>
+    <div class="sc-panah" aria-hidden="true"><span>ditempel ke TokoAI</span></div>
+    <div class="sc-nota">
+      <div class="sc-nota-head"><b>#TK-1091</b><span>Nadia · Cibinong</span></div>
+      <div class="sc-nota-baris"><span>Outer Batik Cap × 1</span><span>Rp175.000</span></div>
+      <div class="sc-nota-baris"><span>Anting Rotan × 2</span><span>Rp70.000</span></div>
+      <div class="sc-nota-total"><span>Total</span><span>Rp245.000</span></div>
+      <div class="sc-nota-tag"><span>Stok otomatis dikurangi</span><span>Tagihan WA siap kirim</span></div>
+    </div>
+  </div>
+
+  <ul class="sc-fitur">
+    <li><b>Katalog dari teks WA.</b> Tempel daftar produk sekali, semua masuk lengkap dengan harga dan stok.</li>
+    <li><b>Nota online + QRIS.</b> Pembeli dapat link nota berisi rincian, rekening, dan resi.</li>
+    <li><b>Tanya tokomu sendiri.</b> "Produk apa yang mau habis?" dijawab dari data penjualanmu.</li>
+  </ul>
+
+  <p class="sc-harga">Gratis untuk mulai (sampai <%= info.maksProduk %> produk). Premium <b><%= fmt.rupiah(info.harga) %>/bulan</b><% if (info.hariCoba > 0) { %>, dan setiap toko baru dapat <b><%= info.hariCoba %> hari Premium gratis</b><% } %>. Tanpa kartu kredit.</p>
+</div>

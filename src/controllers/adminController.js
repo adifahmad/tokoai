@@ -1,5 +1,9 @@
 const paketService = require('../services/paketService');
 const createError = require('http-errors');
+const { query } = require('../config/db');
+const resetService = require('../services/resetPasswordService');
+const urlAplikasi = require('../utils/urlAplikasi');
+const wa = require('../utils/whatsapp');
 
 // Halaman admin disamarkan sebagai 404 untuk pengguna biasa.
 exports.wajibAdmin = (req, res, next) => {
@@ -10,6 +14,9 @@ exports.wajibAdmin = (req, res, next) => {
 exports.index = async (req, res) => {
   const [toko, riwayat] = await Promise.all([paketService.daftarToko(), paketService.riwayat(15)]);
   const rows = toko.map((t) => ({ ...t, st: paketService.status(t) }));
+  // Link reset yang baru dibuat hanya ditampilkan sekali.
+  const linkReset = req.session.linkReset || null;
+  delete req.session.linkReset;
   res.render('admin/index', {
     title: 'Admin', section: 'admin', sub: 'admin', daftar: rows, riwayat,
     ringkas: {
@@ -18,6 +25,7 @@ exports.index = async (req, res) => {
       masaCoba: rows.filter((t) => t.st.masaCoba).length,
     },
     harga: paketService.cfg.hargaBulanan,
+    linkReset,
   });
 };
 
@@ -33,5 +41,25 @@ exports.aktifkan = async (req, res) => {
 exports.cabut = async (req, res) => {
   const hasil = await paketService.cabutPremium(Number(req.params.id), req.session.user.email);
   req.flash(hasil ? 'ok' : 'error', hasil ? `Premium "${hasil.nama}" dicabut, toko kembali ke paket Gratis.` : 'Toko tidak ditemukan.');
+  res.redirect('/admin');
+};
+
+// Buat link reset password untuk pemilik toko yang lupa password (dikirim admin lewat WhatsApp).
+exports.linkReset = async (req, res) => {
+  const { rows: [t] } = await query(
+    `SELECT t.nama, t.no_wa, t.premium_sumber, u.id AS user_id, u.nama AS pemilik, u.email
+       FROM toko t JOIN users u ON u.id = t.user_id WHERE t.id = $1`,
+    [Number(req.params.id)]
+  );
+  if (!t) { req.flash('error', 'Toko tidak ditemukan.'); return res.redirect('/admin'); }
+  if (t.premium_sumber === 'demo') { req.flash('error', 'Akun demo tidak perlu direset.'); return res.redirect('/admin'); }
+  const base = urlAplikasi(req);
+  if (!base) { req.flash('error', 'Isi environment variable APP_URL dulu (alamat situs, mis. https://tokoai-gamma.vercel.app).'); return res.redirect('/admin'); }
+  const { token } = await resetService.buatToken(t.user_id, 'admin');
+  const url = `${base}/reset-password/${token}`;
+  req.session.linkReset = {
+    toko: t.nama, email: t.email, url,
+    wa: wa.link(t.no_wa, `Halo ${t.pemilik}, ini link untuk membuat password baru akun TokoAI (${t.email}). Berlaku 24 jam dan hanya bisa dipakai sekali:\n${url}`),
+  };
   res.redirect('/admin');
 };
