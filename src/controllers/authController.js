@@ -1,5 +1,6 @@
 const authService = require('../services/authService');
 const resetService = require('../services/resetPasswordService');
+const verifikasiService = require('../services/verifikasiEmailService');
 const emailService = require('../services/emailService');
 const paketCfg = require('../config/paket');
 const wa = require('../utils/whatsapp');
@@ -52,6 +53,8 @@ exports.register = async (req, res) => {
   try {
     const user = await authService.register({ ...old, password });
     await simpanSesi(req, user);
+    // Email verifikasi dikirim di latar; gagal kirim tidak menggagalkan pendaftaran.
+    await verifikasiService.kirim(req, user).catch((err) => console.error('[verifikasi-email]', err.message));
     req.flash('ok', `Selamat datang! Toko "${user.namaToko}" sudah siap. Mulai dengan menambah produk.`);
     res.redirect('/produk');
   } catch (err) {
@@ -138,3 +141,27 @@ exports.reset = async (req, res) => {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+// ---------- Verifikasi email ----------
+exports.verifikasiEmail = async (req, res) => {
+  const hasil = await verifikasiService.verifikasi(req.params.token);
+  res.status(hasil ? 200 : 410).render('auth/verifikasi-email', {
+    title: 'Verifikasi email', berhasil: Boolean(hasil), email: hasil ? hasil.email : '',
+    sudahMasuk: Boolean(req.session.user),
+  });
+};
+
+exports.kirimUlangVerifikasi = async (req, res) => {
+  const u = req.session.user;
+  const hasil = await verifikasiService.kirim(req, { id: u.id, nama: u.nama, email: u.email });
+  const pesan = {
+    sudah: ['ok', 'Emailmu sudah terverifikasi.'],
+    batas: ['error', 'Sudah 3 kali dikirim dalam satu jam terakhir. Cek folder Spam, atau coba lagi nanti.'],
+    'email-mati': ['error', 'Pengiriman email sedang tidak aktif.'],
+    'app-url': ['error', 'Pengiriman email belum diatur dengan benar.'],
+    gagal: ['error', 'Email gagal dikirim. Coba lagi sebentar.'],
+  }[hasil.alasan] || ['ok', `Link verifikasi dikirim ke ${u.email}. Cek kotak masuk atau folder Spam.`];
+  req.flash(pesan[0], pesan[1]);
+  const kembali = String(req.body.kembali || '/');
+  res.redirect(/^\/(?!\/)[\w\-\/?=&.]*$/.test(kembali) ? kembali : '/');
+};

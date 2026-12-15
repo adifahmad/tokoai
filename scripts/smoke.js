@@ -344,6 +344,25 @@ async function uji(nama, fn) {
     assert.ok(rows.every((r) => r.token_hash !== token));
   });
 
+  await uji('verifikasi email: sekali pakai, token salah ditolak, kirim ulang butuh CSRF', async () => {
+    const ver = require('../src/services/verifikasiEmailService');
+    const email = `verif${Date.now()}@contoh.id`;
+    const k = klien();
+    const tr = await k.token('/register');
+    await k.req('/register', { method: 'POST', form: { _csrf: tr, nama: 'Uji Verif', namaToko: 'Toko Verif', email, password: 'rahasia1234' } });
+    const { rows: [u] } = await db.query('SELECT id, email_terverifikasi_at FROM users WHERE email=$1', [email]);
+    assert.equal(u.email_terverifikasi_at, null);
+    assert.equal((await klien().req('/verifikasi-email/' + 'f'.repeat(64))).status, 410);
+    const token = await ver.buatToken(u.id);
+    const ok = await klien().req('/verifikasi-email/' + token);
+    assert.equal(ok.status, 200); assert.match(ok.text, /Email terverifikasi/);
+    assert.equal((await klien().req('/verifikasi-email/' + token)).status, 410);
+    const { rows: [u2] } = await db.query('SELECT email_terverifikasi_at FROM users WHERE id=$1', [u.id]);
+    assert.ok(u2.email_terverifikasi_at);
+    const tanpa = await k.req('/verifikasi-email/kirim-ulang', { method: 'POST', form: {} });
+    assert.equal(tanpa.status, 403);
+  });
+
   // ---------- Paket Gratis / Premium ----------
   const { pool } = require('../src/config/db');
   const c = klien();

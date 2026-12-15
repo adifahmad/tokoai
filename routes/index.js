@@ -69,6 +69,7 @@ module.exports = function (pool) {
     },
   });
   var resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+  router.get('/verifikasi-email/:token([a-f0-9]{64})', resetLimiter, h(auth.verifikasiEmail));
   router.get('/lupa-password', guestOnly, auth.showLupa);
   router.post('/lupa-password', guestOnly, lupaLimiter, h(auth.lupa));
   router.get('/reset-password/:token([a-f0-9]{64})', resetLimiter, h(auth.showReset));

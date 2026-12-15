@@ -42,7 +42,7 @@ function pilihBerbobot(items) {
   await withTransaction(async (c) => {
     await c.query('DELETE FROM users WHERE email = $1', [EMAIL]);
     const { rows: [u] } = await c.query(
-      'INSERT INTO users (nama, email, password_hash) VALUES ($1,$2,$3) RETURNING id', ['Kriya Nusantara', EMAIL, hash]);
+      'INSERT INTO users (nama, email, password_hash, email_terverifikasi_at) VALUES ($1,$2,$3, now()) RETURNING id', ['Kriya Nusantara', EMAIL, hash]);
     const { rows: [t] } = await c.query(
       `INSERT INTO toko (user_id, nama, kategori_usaha, kota, deskripsi, ambang_stok, premium_sampai, premium_sumber)
        VALUES ($1,'Kriya Nusantara','Batik & Kerajinan','Yogyakarta',
@@ -101,11 +101,12 @@ function pilihBerbobot(items) {
         if (waktu > new Date()) waktu.setTime(Date.now() - Math.floor(rand() * 3) * 3600000 - 600000);
 
         kode += 1;
+        const nama = pilih(PELANGGAN);
         const { rows: [ps] } = await c.query(
           `INSERT INTO pesanan (toko_id, kode, nama_pelanggan, kontak, total, status, created_at,
                                 ongkir, metode_bayar, status_bayar, dibayar_at, kurir, resi)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
-          [tokoId, `TK-${kode}`, pilih(PELANGGAN), '08' + String(Math.floor(rand() * 1e10)).padStart(10, '0'), total, status, waktu,
+          [tokoId, `TK-${kode}`, nama, '08' + String(Math.floor(rand() * 1e10)).padStart(10, '0'), total, status, waktu,
            [9000, 12000, 15000, 18000, 22000][Math.floor(rand() * 5)], rand() < 0.7 ? 'Transfer BCA' : 'QRIS',
            status === 'baru' || status === 'batal' ? 'belum' : 'lunas', status === 'baru' || status === 'batal' ? null : waktu,
            ['dikirim', 'selesai'].includes(status) ? pilih(['JNE', 'J&T', 'SiCepat']) : null,

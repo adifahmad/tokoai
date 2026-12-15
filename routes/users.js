@@ -9,6 +9,9 @@ var analitik = require('../src/controllers/analitikController');
 var pengaturan = require('../src/controllers/pengaturanController');
 var chat = require('../src/controllers/chatController');
 var admin = require('../src/controllers/adminController');
+var auth = require('../src/controllers/authController');
+var emailService = require('../src/services/emailService');
+var rateLimit = require('express-rate-limit');
 var paketService = require('../src/services/paketService');
 
 module.exports = function (pool) {
@@ -20,7 +23,10 @@ module.exports = function (pool) {
       if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'Sesi berakhir, silakan login lagi.' });
       return res.redirect('/login');
     }
-    const { rows } = await pool.query('SELECT * FROM toko WHERE id = $1', [req.session.user.tokoId]);
+    const { rows } = await pool.query(
+      `SELECT t.*, u.email_terverifikasi_at FROM toko t JOIN users u ON u.id = t.user_id WHERE t.id = $1`,
+      [req.session.user.tokoId]
+    );
     if (!rows[0]) return req.session.destroy(function () { res.redirect('/login'); });
 
     req.toko = rows[0];
@@ -28,6 +34,9 @@ module.exports = function (pool) {
     res.locals.toko = rows[0];
     res.locals.paket = req.paket;
     res.locals.isAdmin = paketService.isAdmin(req.session.user);
+    // Pita pengingat verifikasi hanya muncul kalau pengiriman email aktif.
+    res.locals.emailBelumVerif = !rows[0].email_terverifikasi_at && emailService.isEnabled();
+    res.locals.currentPath = req.path;
     next();
   }));
 
@@ -100,6 +109,9 @@ module.exports = function (pool) {
   router.get('/pengaturan/paket', h(pengaturan.paket));
 
   // Admin (hanya email di ADMIN_EMAILS; selain itu dianggap halaman tidak ada)
+  var kirimUlangLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 6, standardHeaders: 'draft-7', legacyHeaders: false });
+  router.post('/verifikasi-email/kirim-ulang', kirimUlangLimiter, h(auth.kirimUlangVerifikasi));
+
   router.get('/admin', admin.wajibAdmin, h(admin.index));
   router.post('/admin/toko/:id(\\d+)/premium', admin.wajibAdmin, h(admin.aktifkan));
   router.post('/admin/toko/:id(\\d+)/cabut', admin.wajibAdmin, h(admin.cabut));

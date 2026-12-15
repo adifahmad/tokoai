@@ -43,6 +43,16 @@
   </div>
 </div>
 
+<% if (typeof emailBelumVerif !== 'undefined' && emailBelumVerif) { %>
+<div class="verif-bar" role="status">
+  <span>Verifikasi emailmu (<b><%= user.email %></b>) supaya akunmu bisa dipulihkan kalau lupa password.</span>
+  <form method="post" action="/verifikasi-email/kirim-ulang">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="kembali" value="<%= typeof currentPath !== 'undefined' ? currentPath : '/' %>">
+    <button class="link-btn" type="submit">Kirim link verifikasi</button>
+  </form>
+</div>
+<% } %>
 <div class="app-body">
   <%- include('sidebar') %>
   <div class="main">

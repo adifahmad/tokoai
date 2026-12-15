@@ -98,7 +98,7 @@ function isAdmin(user) {
 async function daftarToko() {
   const { rows } = await query(
     `SELECT t.id, t.nama, t.kota, t.premium_sampai, t.premium_sumber, t.created_at,
-            u.nama AS pemilik, u.email,
+            u.nama AS pemilik, u.email, u.email_terverifikasi_at,
             (SELECT COUNT(*) FROM produk p WHERE p.toko_id = t.id)::int AS produk,
             (SELECT COUNT(*) FROM pesanan p WHERE p.toko_id = t.id)::int AS pesanan,
             COALESCE((SELECT jumlah FROM ai_pemakaian a WHERE a.toko_id = t.id AND a.tanggal = ${tanggalWIB} AND a.jenis = 'chat'), 0) AS chat_hari_ini

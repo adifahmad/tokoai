@@ -893,5 +893,11 @@ body.nota-page { display: block; height: auto; overflow: auto; background: var(-
   .auth-story .auth-pitch p { font-size: 13.5px; }
 }
 
+/* ---------- Pita pengingat verifikasi email ---------- */
+.verif-bar { flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 6px 14px; flex-wrap: wrap;
+  padding: 8px 16px; background: var(--marigold-pale); color: var(--text); font-size: 12.5px; border-bottom: 1px solid var(--border); text-align: center; }
+.verif-bar form { display: inline; }
+.verif-bar .link-btn { color: var(--plum); font-weight: 700; font-size: 12.5px; }
+
 /* Elemen dengan atribut hidden selalu disembunyikan, walau punya class .btn */
 [hidden] { display: none !important; }

@@ -58,7 +58,7 @@ async function gantiPassword(token, passwordBaru) {
   const hash = await bcrypt.hash(passwordBaru, 12);
   return withTransaction(async (c) => {
     const { rows: [r] } = await c.query(
-      `SELECT r.id, r.user_id, u.email FROM reset_password r JOIN users u ON u.id = r.user_id
+      `SELECT r.id, r.user_id, r.sumber, u.email FROM reset_password r JOIN users u ON u.id = r.user_id
         WHERE r.token_hash = $1 AND r.dipakai_at IS NULL AND r.kedaluwarsa > now()
         FOR UPDATE OF r`,
       [hashToken(token)]
@@ -66,6 +66,10 @@ async function gantiPassword(token, passwordBaru) {
     if (!r) return null;
     await c.query('UPDATE users SET password_hash = $2 WHERE id = $1', [r.user_id, hash]);
     await c.query('UPDATE reset_password SET dipakai_at = now() WHERE id = $1', [r.id]);
+    // Link yang sampai lewat email membuktikan pemilik email itu, jadi email ikut terverifikasi.
+    if (r.sumber === 'email') {
+      await c.query('UPDATE users SET email_terverifikasi_at = COALESCE(email_terverifikasi_at, now()) WHERE id = $1', [r.user_id]);
+    }
     await c.query('DELETE FROM reset_password WHERE user_id = $1 AND dipakai_at IS NULL', [r.user_id]);
     // Sesi login lama (mis. di HP yang hilang) ikut dihapus.
     await c.query(`DELETE FROM "session" WHERE (sess -> 'user' ->> 'id')::int = $1`, [r.user_id]);
