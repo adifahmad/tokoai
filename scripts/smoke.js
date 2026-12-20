@@ -529,6 +529,18 @@ async function uji(nama, fn) {
       assert.equal(salah.status, 404);
     });
 
+    await uji('ganti link rekap: link lama mati, link baru jalan', async () => {
+      const lama = partnerR.token;
+      const r = await a.req(`/admin/partner/${partnerR.id}/ganti-link`, { method: 'POST', form: { _csrf: csrf } });
+      assert.equal(r.status, 302);
+      const { rows: [p] } = await pool.query('SELECT token FROM partner WHERE id = $1', [partnerR.id]);
+      assert.notEqual(p.token, lama);
+      const d = klien();
+      assert.equal((await d.req('/partner/' + lama)).status, 404);
+      assert.equal((await d.req('/partner/' + p.token)).status, 200);
+      partnerR.token = p.token;
+    });
+
     await uji('komisi bulan berjalan tidak bisa ditandai dibayar, bulan lalu bisa', async () => {
       const periodeIni = (await pool.query(`SELECT to_char(now() AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM') AS p`)).rows[0].p;
       const tolak = await a.req(`/admin/partner/${partnerR.id}/cairkan`, { method: 'POST', form: { _csrf: csrf, periode: periodeIni } });

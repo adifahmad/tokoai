@@ -76,6 +76,13 @@ exports.cairkan = async (req, res) => {
   res.redirect('/admin/partner');
 };
 
+exports.gantiLink = async (req, res) => {
+  const p = await partnerService.gantiToken(Number(req.params.id));
+  if (!p) req.flash('error', 'Partner tidak ditemukan.');
+  else req.flash('ok', `Link rekap ${p.nama} sudah diganti. Link lama tidak bisa dibuka lagi. Kirim link yang baru ke ${p.nama}.`);
+  res.redirect('/admin/partner');
+};
+
 // ---------- Laporan untuk partner (publik, lewat token rahasia) ----------
 exports.laporan = async (req, res, next) => {
   const p = await partnerService.byToken(req.params.token);

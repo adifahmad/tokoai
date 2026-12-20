@@ -934,3 +934,4 @@ body.nota-page { display: block; height: auto; overflow: auto; background: var(-
 }
 .rekap-tabel .nota-angka .nota-sub { font-family: 'Plus Jakarta Sans', sans-serif; }
 .partner-form { margin-top: 12px; }
+.partner-aksi { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; }

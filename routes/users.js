@@ -121,6 +121,7 @@ module.exports = function (pool) {
   router.post('/admin/partner', admin.wajibAdmin, h(partnerAdmin.tambah));
   router.post('/admin/partner/:id(\\d+)/aktif', admin.wajibAdmin, h(partnerAdmin.ubahAktif));
   router.post('/admin/partner/:id(\\d+)/cairkan', admin.wajibAdmin, h(partnerAdmin.cairkan));
+  router.post('/admin/partner/:id(\\d+)/ganti-link', admin.wajibAdmin, h(partnerAdmin.gantiLink));
   router.post('/pengaturan/pengiriman', h(pengaturan.simpanPengiriman));
 
   // API (dipanggil lewat fetch dari browser)

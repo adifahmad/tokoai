@@ -80,12 +80,19 @@
         <p class="hint">Belum ada pembayaran dari toko yang dibawa partner ini.</p>
       <% } %>
 
-      <form method="post" action="/admin/partner/<%= p.id %>/aktif" style="margin-top:10px"
-            data-konfirmasi="<%= p.aktif ? 'Nonaktifkan kode ' + p.kode + '? Pendaftar baru tidak bisa memakai kode ini, dan pembayaran baru tidak menghasilkan komisi.' : 'Aktifkan lagi kode ' + p.kode + '?' %>">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <input type="hidden" name="aktif" value="<%= p.aktif ? '0' : '1' %>">
-        <button class="link-btn" type="submit"><%= p.aktif ? 'Nonaktifkan partner' : 'Aktifkan lagi' %></button>
-      </form>
+      <div class="partner-aksi">
+        <form method="post" action="/admin/partner/<%= p.id %>/ganti-link"
+              data-konfirmasi="Ganti link rekap <%= p.nama %>? Link lama langsung tidak bisa dibuka, jadi kirim ulang link yang baru ke <%= p.nama %>.">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="link-btn" type="submit">Ganti link rekap</button>
+        </form>
+        <form method="post" action="/admin/partner/<%= p.id %>/aktif"
+              data-konfirmasi="<%= p.aktif ? 'Nonaktifkan kode ' + p.kode + '? Pendaftar baru tidak bisa memakai kode ini, dan pembayaran baru tidak menghasilkan komisi.' : 'Aktifkan lagi kode ' + p.kode + '?' %>">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="aktif" value="<%= p.aktif ? '0' : '1' %>">
+          <button class="link-btn" type="submit"><%= p.aktif ? 'Nonaktifkan partner' : 'Aktifkan lagi' %></button>
+        </form>
+      </div>
     </section>
   <% }) %>
 

@@ -145,6 +145,13 @@ async function cairkan(partnerId, periode, oleh) {
   return rows[0] || null;
 }
 
+// Buat link rekap baru; link lama otomatis tidak berlaku.
+async function gantiToken(id) {
+  const { rows } = await query(
+    `UPDATE partner SET token = replace(gen_random_uuid()::text, '-', '') WHERE id = $1 RETURNING nama`, [id]);
+  return rows[0] || null;
+}
+
 async function byToken(token) {
   const { rows } = await query('SELECT * FROM partner WHERE token = $1', [token]);
   return rows[0] || null;
@@ -156,5 +163,5 @@ async function byId(id) {
 }
 
 module.exports = {
-  normalKode, cariAktif, buat, setAktif, catatPembayaran, rekap, daftar, tokoPartner, pembayaranTerbaru, cairkan, byToken, byId,
+  normalKode, cariAktif, buat, setAktif, catatPembayaran, rekap, daftar, tokoPartner, pembayaranTerbaru, cairkan, gantiToken, byToken, byId,
 };
