@@ -472,25 +472,26 @@ async function uji(nama, fn) {
     });
 
     // ---------- Program partner ----------
-    await pool.query(`DELETE FROM partner WHERE kode = 'SMOKEREF'`);
+    await pool.query(`DELETE FROM partner WHERE nama = 'Partner Smoke'`);
     const emailR = 'smoke-ref-' + Date.now() + '@contoh.com';
     let partnerR, tokoR;
     await uji('admin menambah partner dengan kode referral', async () => {
-      const r = await a.req('/admin/partner', { method: 'POST', form: { _csrf: csrf, nama: 'Partner Smoke', no_wa: '081200000000', kode: 'smoke-ref' } });
+      const r = await a.req('/admin/partner', { method: 'POST', form: { _csrf: csrf, nama: 'Partner Smoke', no_wa: '081200000000' } });
       assert.equal(r.status, 302);
-      const { rows: [p] } = await pool.query(`SELECT * FROM partner WHERE kode = 'SMOKEREF'`);
+      const { rows: [p] } = await pool.query(`SELECT * FROM partner WHERE nama = 'Partner Smoke'`);
       assert.ok(p, 'partner tidak tersimpan'); partnerR = p;
+      assert.match(p.kode, /^[A-HJKMNP-Z2-9]{6}$/);
       assert.equal(p.bonus_awal, 15000); assert.equal(p.persen_komisi, 30);
       const page = await a.req('/admin/partner');
-      assert.equal(page.status, 200); assert.match(page.text, /\/r\/SMOKEREF/);
+      assert.equal(page.status, 200); assert.ok(page.text.includes('/r/' + p.kode));
     });
 
     await uji('link referral mengisi kode di form daftar', async () => {
       const d = klien();
-      const r = await d.req('/r/smokeref');
-      assert.equal(r.status, 302); assert.equal(r.location, '/register?ref=SMOKEREF');
+      const r = await d.req('/r/' + partnerR.kode.toLowerCase());
+      assert.equal(r.status, 302); assert.equal(r.location, '/register?ref=' + partnerR.kode);
       const page = await d.req(r.location);
-      assert.match(page.text, /name="ref" value="SMOKEREF"/);
+      assert.ok(page.text.includes(`name="ref" value="${partnerR.kode}"`));
     });
 
     await uji('kode referral salah ditolak saat daftar', async () => {
@@ -502,8 +503,8 @@ async function uji(nama, fn) {
 
     await uji('daftar lewat kode referral tercatat ke partner', async () => {
       const d = klien();
-      const t = await d.token('/register?ref=SMOKEREF');
-      const r = await d.req('/register', { method: 'POST', form: { _csrf: t, nama: 'Pemilik Ref', namaToko: 'Toko Ref Smoke', email: emailR, password: 'rahasia123', ref: 'SMOKEREF' } });
+      const t = await d.token('/register?ref=' + partnerR.kode);
+      const r = await d.req('/register', { method: 'POST', form: { _csrf: t, nama: 'Pemilik Ref', namaToko: 'Toko Ref Smoke', email: emailR, password: 'rahasia123', ref: partnerR.kode } });
       assert.equal(r.status, 302);
       const { rows: [t2] } = await pool.query('SELECT t.id, t.partner_id FROM toko t JOIN users u ON u.id = t.user_id WHERE u.email = $1', [emailR]);
       assert.equal(t2.partner_id, partnerR.id); tokoR = t2.id;
@@ -544,12 +545,12 @@ async function uji(nama, fn) {
       await a.req(`/admin/partner/${partnerR.id}/aktif`, { method: 'POST', form: { _csrf: csrf, aktif: '0' } });
       const d = klien();
       const t = await d.token('/register');
-      const r = await d.req('/register', { method: 'POST', form: { _csrf: t, nama: 'X', namaToko: 'Y', email: 'y' + emailR, password: 'rahasia123', ref: 'SMOKEREF' } });
+      const r = await d.req('/register', { method: 'POST', form: { _csrf: t, nama: 'X', namaToko: 'Y', email: 'y' + emailR, password: 'rahasia123', ref: partnerR.kode } });
       assert.equal(r.status, 422);
     });
 
     await pool.query('DELETE FROM users WHERE email = $1', [emailR]);
-    await pool.query(`DELETE FROM partner WHERE kode = 'SMOKEREF'`);
+    await pool.query(`DELETE FROM partner WHERE nama = 'Partner Smoke'`);
   }
 
   await pool.query('DELETE FROM users WHERE email = $1', [emailC]);

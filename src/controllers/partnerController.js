@@ -52,16 +52,9 @@ exports.tambah = async (req, res) => {
   const errors = [];
   const nama = teks(req.body.nama, { wajib: true, maks: 120, label: 'Nama partner' }, errors);
   const noWa = String(req.body.no_wa || '').trim().slice(0, 30);
-  const kode = String(req.body.kode || '').trim();
-  if (kode && !partnerService.normalKode(kode)) errors.push('Kode referral minimal 3 huruf atau angka.');
   if (errors.length) { req.flash('error', errors.join(' ')); return res.redirect('/admin/partner'); }
-  try {
-    const p = await partnerService.buat({ nama, noWa, kode });
-    req.flash('ok', `Partner ${p.nama} ditambahkan dengan kode ${p.kode}.`);
-  } catch (err) {
-    if (!err.status) throw err;
-    req.flash('error', err.message);
-  }
+  const p = await partnerService.buat({ nama, noWa });
+  req.flash('ok', `Partner ${p.nama} ditambahkan dengan kode ${p.kode}.`);
   res.redirect('/admin/partner');
 };
 

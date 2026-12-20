@@ -18,30 +18,26 @@ async function cariAktif(kode) {
   return rows[0] || null;
 }
 
-// Kode otomatis dari nama depan partner (RINA, RINA2, RINA3, ...).
-async function kodeUnik(dasar) {
-  let akar = normalKode(String(dasar || '').split(/\s+/)[0]).slice(0, 12);
-  if (!akar) akar = 'TOKO';
-  if (akar.length < 3) akar = (akar + 'TOKO').slice(0, 4);
-  const { rows } = await query('SELECT kode FROM partner WHERE kode LIKE $1', [akar + '%']);
-  const dipakai = new Set(rows.map((r) => r.kode));
-  if (!dipakai.has(akar)) return akar;
-  for (let i = 2; ; i++) if (!dipakai.has(akar + i)) return akar + i;
+// Kode acak 6 karakter, tanpa huruf/angka yang mirip (0/O, 1/I/L) supaya mudah diketik.
+const HURUF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function kodeAcak() {
+  const b = require('crypto').randomBytes(6);
+  return Array.from(b, (x) => HURUF[x % HURUF.length]).join('');
 }
 
-async function buat({ nama, noWa, kode }) {
-  const k = kode ? normalKode(kode) : await kodeUnik(nama);
-  if (!k) throw Object.assign(new Error('Kode referral minimal 3 huruf atau angka.'), { status: 422 });
-  try {
-    const { rows } = await query(
-      `INSERT INTO partner (kode, nama, no_wa, bonus_awal, persen_komisi) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [k, nama, noWa || null, cfg.partner.bonusAwal, cfg.partner.persenKomisi]
-    );
-    return rows[0];
-  } catch (err) {
-    if (err.code === '23505') throw Object.assign(new Error(`Kode ${k} sudah dipakai partner lain.`), { status: 409 });
-    throw err;
+async function buat({ nama, noWa }) {
+  for (let i = 0; i < 5; i++) {
+    try {
+      const { rows } = await query(
+        `INSERT INTO partner (kode, nama, no_wa, bonus_awal, persen_komisi) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [kodeAcak(), nama, noWa || null, cfg.partner.bonusAwal, cfg.partner.persenKomisi]
+      );
+      return rows[0];
+    } catch (err) {
+      if (err.code !== '23505') throw err; // kode kebetulan sudah dipakai: coba kode lain
+    }
   }
+  throw new Error('Gagal membuat kode referral unik.');
 }
 
 async function setAktif(id, aktif) {

@@ -13,12 +13,11 @@
     <div class="panel-title">Tambah partner</div>
     <p class="hint">Skema untuk partner baru: bonus <%= fmt.rupiah(skema.bonusAwal) %> saat toko pertama kali bayar, lalu komisi <%= skema.persenKomisi %>% dari setiap pembayaran.
       <% if (skema.anggaranBonus > 0) { %>Total bonus awal dibatasi <%= fmt.rupiah(skema.anggaranBonus) %>.<% } %>
-      Skema tersimpan per partner, jadi mengubah angka ini nanti tidak mengubah hak partner lama.</p>
+      Kode referral dibuat acak otomatis. Skema tersimpan per partner, jadi mengubah angka ini nanti tidak mengubah hak partner lama.</p>
     <form class="partner-form" method="post" action="/admin/partner">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-row"><label for="p-nama">Nama</label><input id="p-nama" name="nama" required maxlength="120" placeholder="Rina Marlina"></div>
       <div class="form-row"><label for="p-wa">Nomor WhatsApp</label><input id="p-wa" name="no_wa" maxlength="30" inputmode="tel" placeholder="081234567890"></div>
-      <div class="form-row"><label for="p-kode">Kode referral <span class="label-opsional">(opsional)</span></label><input id="p-kode" name="kode" maxlength="20" placeholder="Otomatis dari nama"></div>
       <button class="btn btn-primary" type="submit">Tambah partner</button>
     </form>
   </section>

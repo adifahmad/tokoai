@@ -905,7 +905,7 @@ body.nota-page { display: block; height: auto; overflow: auto; background: var(-
 /* ===== Program partner ===== */
 .label-opsional { font-weight: 500; color: var(--text-muted); }
 .input-bayar { width: 104px; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border-mid); font-family: inherit; font-size: 12px; background: var(--white); }
-.partner-form { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 12px; align-items: end; }
+.partner-form { display: grid; grid-template-columns: 1.3fr 1fr auto; gap: 12px; align-items: end; }
 .partner-form .form-row { margin: 0; }
 .partner-kartu.nonaktif { opacity: .6; }
 .partner-kepala { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
