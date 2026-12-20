@@ -58,18 +58,57 @@
   </section>
 
   <% if (paket.sumber !== 'demo') { %>
-  <section class="settings-card plan-howto">
-    <h4><%= paket.premium && !paket.masaCoba ? 'Perpanjang Premium' : 'Cara upgrade ke Premium' %></h4>
-    <ol>
-      <li>Bayar <b><%= fmt.rupiah(harga) %></b> untuk 1 bulan<%= infoPembayaran ? ':' : '.' %>
-        <% if (infoPembayaran) { %><div class="plan-payinfo"><%= infoPembayaran %></div><% } %></li>
-      <li>Kirim bukti pembayaran lewat WhatsApp. Sertakan nama toko: <b><%= toko.nama %></b> (ID <%= toko.id %>).</li>
-      <li>Premium aktif setelah pembayaran dicek, biasanya di hari yang sama.</li>
-    </ol>
-    <% if (linkWa) { %>
-      <a class="btn btn-primary" href="<%= linkWa %>" target="_blank" rel="noopener">Konfirmasi lewat WhatsApp</a>
+  <section class="settings-card plan-howto" id="bayar">
+    <h4><%= paket.premium && !paket.masaCoba ? 'Perpanjang Premium' : 'Bayar Premium' %></h4>
+
+    <% if (permintaan && permintaan.status === 'menunggu') { %>
+      <div class="bayar-status menunggu">
+        <b>Bukti bayar sedang dicek</b>
+        <p><%= fmt.rupiah(permintaan.jumlah) %> untuk <%= permintaan.hari %> hari, dikirim <%= fmt.tanggal(permintaan.created_at) %>. Premium aktif otomatis setelah dikonfirmasi admin, biasanya di hari yang sama.</p>
+        <div class="bayar-aksi">
+          <% if (linkWa) { %><a class="btn btn-sm btn-wa" href="<%= linkWa %>" target="_blank" rel="noopener">Kabari admin lewat WhatsApp</a><% } %>
+          <form method="post" action="/langganan/batal" data-konfirmasi="Batalkan permintaan ini? Kamu bisa upload bukti yang baru setelahnya.">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="link-btn" type="submit">Batalkan &amp; upload ulang</button>
+          </form>
+        </div>
+      </div>
     <% } else { %>
-      <p class="hint">Kontak pembayaran belum diatur. Isi WA_ADMIN dan INFO_PEMBAYARAN di environment variables.</p>
+      <% if (permintaan && permintaan.status === 'ditolak') { %>
+        <div class="bayar-status ditolak">
+          <b>Bukti bayar sebelumnya belum bisa dikonfirmasi</b>
+          <p>Alasan: <%= permintaan.alasan %>. Silakan bayar ulang atau upload bukti yang benar.</p>
+        </div>
+      <% } %>
+      <ol class="bayar-langkah">
+        <li>
+          <span class="bayar-judul">Pilih lama langganan</span>
+          <div class="bayar-pilihan" role="radiogroup" aria-label="Lama langganan">
+            <% pilihanBayar.forEach(function (p, i) { %>
+              <label class="bayar-opsi">
+                <input type="radio" name="hari" value="<%= p.hari %>" <%= i === 0 ? 'checked' : '' %>>
+                <span><b><%= p.label %></b><%= fmt.rupiah(p.jumlah) %></span>
+              </label>
+            <% }) %>
+          </div>
+        </li>
+        <li>
+          <span class="bayar-judul">Bayar sesuai jumlah yang dipilih</span>
+          <% if (adaQrisLangganan) { %>
+            <div class="bayar-qris"><img src="/langganan/qris" alt="QRIS untuk membayar TokoAI Premium" width="220"></div>
+          <% } %>
+          <% if (infoPembayaran) { %><div class="plan-payinfo"><%= infoPembayaran %></div><% } %>
+          <% if (!adaQrisLangganan && !infoPembayaran) { %><p class="hint">Info pembayaran belum diatur. Hubungi admin lewat WhatsApp.</p><% } %>
+        </li>
+        <li>
+          <span class="bayar-judul">Upload foto bukti bayar</span>
+          <label class="btn btn-primary bayar-upload">
+            Pilih foto bukti bayar
+            <input type="file" accept="image/*" hidden data-unggah-gambar data-url="/api/langganan/bukti" data-hari-dari="hari" data-status="bukti-status">
+          </label>
+          <p class="hint" id="bukti-status" role="status">Screenshot atau foto struk transfer. Premium aktif setelah dicek admin.</p>
+        </li>
+      </ol>
     <% } %>
   </section>
   <% } %>

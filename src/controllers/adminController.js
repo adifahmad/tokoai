@@ -5,6 +5,7 @@ const resetService = require('../services/resetPasswordService');
 const urlAplikasi = require('../utils/urlAplikasi');
 const wa = require('../utils/whatsapp');
 const partnerService = require('../services/partnerService');
+const langgananService = require('../services/langgananService');
 
 // Halaman admin disamarkan sebagai 404 untuk pengguna biasa.
 exports.wajibAdmin = (req, res, next) => {
@@ -13,13 +14,13 @@ exports.wajibAdmin = (req, res, next) => {
 };
 
 exports.index = async (req, res) => {
-  const [toko, riwayat] = await Promise.all([paketService.daftarToko(), paketService.riwayat(15)]);
+  const [toko, riwayat, jumlahMenunggu] = await Promise.all([paketService.daftarToko(), paketService.riwayat(15), langgananService.jumlahMenunggu()]);
   const rows = toko.map((t) => ({ ...t, st: paketService.status(t) }));
   // Link reset yang baru dibuat hanya ditampilkan sekali.
   const linkReset = req.session.linkReset || null;
   delete req.session.linkReset;
   res.render('admin/index', {
-    title: 'Admin', section: 'admin', sub: 'admin', daftar: rows, riwayat,
+    title: 'Admin', section: 'admin', sub: 'admin', daftar: rows, riwayat, jumlahMenunggu,
     ringkas: {
       total: rows.length,
       premiumBayar: rows.filter((t) => t.st.premium && t.st.sumber === 'bayar').length,

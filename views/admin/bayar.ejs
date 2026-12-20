@@ -1,0 +1,68 @@
+<%- include('../partials/head') %>
+<div class="content-header">
+  <div><h2>Konfirmasi Bayar</h2><p><%= menunggu.length ? menunggu.length + ' bukti bayar menunggu dicek' : 'Tidak ada bukti bayar yang menunggu' %></p></div>
+</div>
+<div class="content-scroll">
+  <section class="panel">
+    <div class="panel-title">Menunggu konfirmasi</div>
+    <p class="hint">Cocokkan jumlah dengan mutasi rekening atau riwayat QRIS-mu. Konfirmasi langsung mengaktifkan Premium, mencatat pembayaran, dan menghitung komisi partner.</p>
+    <% if (!menunggu.length) { %><p class="muted" style="font-size:13px">Belum ada bukti bayar baru.</p><% } %>
+    <div class="bayar-daftar">
+      <% menunggu.forEach(function (b) { %>
+        <article class="bayar-kartu">
+          <a class="bayar-bukti" href="/admin/bayar/<%= b.id %>/bukti" target="_blank" rel="noopener"><img src="/admin/bayar/<%= b.id %>/bukti" alt="Bukti bayar <%= b.toko %>" loading="lazy"></a>
+          <div class="bayar-info">
+            <b><%= b.toko %></b>
+            <div class="hint">ID <%= b.toko_id %>, <%= b.pemilik %> (<%= b.email %>)<%= b.partner_kode ? ', via ' + b.partner_kode : '' %></div>
+            <div class="bayar-jumlah"><%= fmt.rupiah(b.jumlah) %> <span>untuk <%= b.hari %> hari</span></div>
+            <div class="hint">Dikirim <%= fmt.tanggal(b.created_at) %></div>
+            <div class="bayar-aksi">
+              <form method="post" action="/admin/bayar/<%= b.id %>/konfirmasi" data-konfirmasi="Uang <%= fmt.rupiah(b.jumlah) %> dari <%= b.toko %> sudah masuk? Premium <%= b.hari %> hari langsung aktif.">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-primary btn-sm" type="submit">Konfirmasi, aktifkan Premium</button>
+              </form>
+              <form method="post" action="/admin/bayar/<%= b.id %>/tolak" class="bayar-tolak">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="text" name="alasan" maxlength="200" placeholder="Alasan ditolak" aria-label="Alasan ditolak">
+                <button class="btn btn-sm" type="submit">Tolak</button>
+              </form>
+            </div>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">QRIS TokoAI</div>
+    <p class="hint">QRIS ini muncul di halaman Paket saat toko akan bayar Premium. Pakai QRIS rekening yang menerima uang langganan, bukan QRIS toko demo.</p>
+    <div class="bayar-qris-admin">
+      <% if (qris) { %><img src="/langganan/qris" alt="QRIS TokoAI" width="160"><% } %>
+      <div>
+        <label class="btn btn-sm">
+          <%= qris ? 'Ganti QRIS' : 'Upload QRIS' %>
+          <input type="file" accept="image/*" hidden data-unggah-gambar data-url="/api/admin/qris-langganan" data-status="qris-tokoai-status">
+        </label>
+        <% if (qris) { %>
+          <form method="post" action="/admin/qris-langganan/hapus" style="display:inline" data-konfirmasi="Hapus QRIS TokoAI? Toko tidak akan melihat QRIS saat bayar.">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="link-btn" type="submit">Hapus</button>
+          </form>
+        <% } %>
+        <p class="hint" id="qris-tokoai-status" role="status"><%= qris ? 'Diperbarui ' + fmt.tanggal(qris.diubah_at) : 'Belum ada QRIS. Toko hanya melihat teks INFO_PEMBAYARAN.' %></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">Riwayat</div>
+    <% if (!riwayat.length) { %><p class="muted" style="font-size:13px">Belum ada.</p><% } %>
+    <% riwayat.forEach(function (r) { %>
+      <div style="padding:9px 0;border-bottom:1px solid var(--border);font-size:13px">
+        <b><%= r.toko %></b>: <%= fmt.rupiah(r.jumlah) %> untuk <%= r.hari %> hari, <%= r.status === 'dikonfirmasi' ? 'dikonfirmasi' : 'ditolak (' + r.alasan + ')' %>
+        <div class="hint"><%= fmt.tanggal(r.diproses_at) %> oleh <%= r.oleh %></div>
+      </div>
+    <% }) %>
+  </section>
+</div>
+<%- include('../partials/foot') %>

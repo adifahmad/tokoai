@@ -30,6 +30,12 @@ module.exports = {
   hariMasaCoba: angka(process.env.HARI_MASA_COBA, 14),
   // Instruksi pembayaran yang tampil di halaman paket, mis. "QRIS atau transfer BCA 1234567890 a.n. Ahmad K. Adifta"
   infoPembayaran: process.env.INFO_PEMBAYARAN || '',
+  // Pilihan lama langganan yang bisa dibayar toko lewat aplikasi.
+  pilihanBayar: [
+    { hari: 30, bulan: 1, label: '1 bulan' },
+    { hari: 90, bulan: 3, label: '3 bulan' },
+    { hari: 365, bulan: 12, label: '12 bulan' },
+  ],
   // Nomor WhatsApp admin untuk konfirmasi pembayaran, format internasional tanpa +, mis. 6281234567890
   waAdmin: (process.env.WA_ADMIN || '').replace(/\D/g, ''),
   // Program partner (skema Perintis). Angka untuk partner baru; partner lama memakai angka saat ia didaftarkan.

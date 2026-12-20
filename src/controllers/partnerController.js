@@ -28,7 +28,7 @@ function tautan(req, p) {
 
 // ---------- Admin ----------
 exports.index = async (req, res) => {
-  const [daftar, pembayaran] = await Promise.all([partnerService.daftar(), partnerService.pembayaranTerbaru(20)]);
+  const [daftar, pembayaran, jumlahMenunggu] = await Promise.all([partnerService.daftar(), partnerService.pembayaranTerbaru(20), require('../services/langgananService').jumlahMenunggu()]);
   const rows = daftar.map((p) => {
     const link = tautan(req, p);
     return {
@@ -42,7 +42,7 @@ exports.index = async (req, res) => {
     };
   });
   res.render('admin/partner', {
-    title: 'Partner', section: 'admin', sub: 'partner', daftar: rows, pembayaran,
+    title: 'Partner', section: 'admin', sub: 'partner', daftar: rows, pembayaran, jumlahMenunggu,
     skema: paketService.cfg.partner,
     ringkas: {
       partner: rows.filter((p) => p.aktif).length,

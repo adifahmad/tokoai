@@ -55,6 +55,7 @@
   <div class="nav-section">
     <div class="nav-section-label">Admin</div>
     <a class="nav-item <%= sub === 'admin' ? 'active' : '' %>" href="/admin">Kelola Toko</a>
+    <a class="nav-item <%= sub === 'bayar' ? 'active' : '' %>" href="/admin/bayar">Konfirmasi Bayar<% if (typeof jumlahMenunggu !== 'undefined' && jumlahMenunggu) { %> <span class="nav-badge"><%= jumlahMenunggu %></span><% } %></a>
     <a class="nav-item <%= sub === 'partner' ? 'active' : '' %>" href="/admin/partner">Partner &amp; Komisi</a>
   </div>
   <% } %>

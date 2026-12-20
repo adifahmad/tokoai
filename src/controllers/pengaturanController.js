@@ -1,4 +1,5 @@
 const tokoService = require('../services/tokoService');
+const langgananService = require('../services/langgananService');
 const { teks, angka, asArray } = require('../utils/validate');
 const paketService = require('../services/paketService');
 const wa = require('../utils/whatsapp');
@@ -86,14 +87,42 @@ exports.simpanPengiriman = async (req, res) => {
 };
 
 exports.paket = async (req, res) => {
-  const pemakaian = await paketService.ringkasPemakaian(req.toko);
+  const [pemakaian, permintaan, qrisLangganan] = await Promise.all([
+    paketService.ringkasPemakaian(req.toko),
+    langgananService.statusToko(req.toko.id),
+    langgananService.infoQris(),
+  ]);
   const cfg = paketService.cfg;
-  const pesanWa = `Halo, saya mau upgrade TokoAI Premium.\nToko: ${req.toko.nama} (ID ${req.toko.id})\nEmail: ${req.session.user.email}`;
+  const pesanWa = `Halo, saya sudah upload bukti bayar TokoAI Premium.\nToko: ${req.toko.nama} (ID ${req.toko.id})\nEmail: ${req.session.user.email}`;
   res.render('pengaturan/paket', {
     ...view('paket', 'Paket & Langganan'),
     pemakaian, BATAS: cfg.BATAS, harga: cfg.hargaBulanan, infoPembayaran: cfg.infoPembayaran,
+    pilihanBayar: langgananService.daftarPilihan(), permintaan, adaQrisLangganan: Boolean(qrisLangganan),
     linkWa: cfg.waAdmin ? `https://wa.me/${cfg.waAdmin}?text=${encodeURIComponent(pesanWa)}` : null,
   });
+};
+
+// ---------- Bayar Premium lewat aplikasi ----------
+// Body berupa foto bukti bayar mentah (sudah dikompres di browser); lama langganan lewat ?hari=.
+exports.unggahBukti = async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Pilih foto bukti bayar dulu.' });
+  const hasil = await langgananService.buatPermintaan(req.toko.id, req.query.hari, req.body);
+  if (hasil.error) return res.status(400).json({ error: hasil.error });
+  req.flash('ok', 'Bukti bayar terkirim. Premium aktif setelah dicek admin, biasanya di hari yang sama.');
+  res.json({ ok: true });
+};
+
+exports.batalBayar = async (req, res) => {
+  const ok = await langgananService.batalkan(req.toko.id);
+  req.flash(ok ? 'ok' : 'error', ok ? 'Permintaan dibatalkan. Kamu bisa upload bukti yang baru.' : 'Tidak ada permintaan yang menunggu.');
+  res.redirect('/pengaturan/paket');
+};
+
+exports.gambarQrisLangganan = async (req, res, next) => {
+  const q = await langgananService.ambilQris();
+  if (!q) return next();
+  res.set({ 'Content-Type': q.mime, 'Cache-Control': 'private, max-age=300' });
+  res.send(q.gambar);
 };
 
 // ---------- Gambar QRIS ----------

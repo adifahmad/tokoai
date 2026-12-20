@@ -592,4 +592,51 @@
       zona.addEventListener('drop', (e) => { e.preventDefault(); proses(e.dataTransfer.files[0]); });
     }
   }
+
+  // ---------- Unggah gambar umum: bukti bayar & QRIS TokoAI (dikompres dulu di browser) ----------
+  document.querySelectorAll('[data-unggah-gambar]').forEach((input) => {
+    const status = document.getElementById(input.dataset.status);
+    const tulis = (t) => { if (status) status.textContent = t; };
+    const muat = (file) => new Promise((ok, gagal) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); gagal(new Error('File bukan gambar yang bisa dibaca.')); };
+      img.src = url;
+    });
+    const keBlob = (canvas, tipe, mutu) => new Promise((ok) => canvas.toBlob(ok, tipe, mutu));
+    input.addEventListener('change', async () => {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { tulis('File harus berupa gambar (PNG atau JPG).'); return; }
+      if (file.size > 15 * 1024 * 1024) { tulis('File terlalu besar (maks. 15 MB).'); return; }
+      let url = input.dataset.url;
+      if (input.dataset.hariDari) {
+        const pilih = document.querySelector(`input[name="${input.dataset.hariDari}"]:checked`);
+        if (!pilih) { tulis('Pilih lama langganan dulu.'); return; }
+        url += '?hari=' + encodeURIComponent(pilih.value);
+      }
+      tulis('Memproses gambar...');
+      try {
+        const img = await muat(file);
+        const skala = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * skala);
+        c.height = Math.round(img.naturalHeight * skala);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        let blob = await keBlob(c, 'image/png');
+        if (blob.size > 700 * 1024) blob = await keBlob(c, 'image/jpeg', 0.88);
+        tulis('Mengunggah...');
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': blob.type, 'X-CSRF-Token': csrf }, body: blob });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Gagal mengunggah gambar.');
+        location.reload();
+      } catch (err) {
+        tulis(err.message);
+      }
+    });
+  });
 })();

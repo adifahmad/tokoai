@@ -3,6 +3,9 @@
   <div><h2>Kelola Toko</h2><p><%= ringkas.total %> toko terdaftar, <%= ringkas.premiumBayar %> Premium berbayar, <%= ringkas.masaCoba %> masa coba</p></div>
 </div>
 <div class="content-scroll">
+  <% if (jumlahMenunggu) { %>
+    <a class="bayar-banner" href="/admin/bayar"><b><%= jumlahMenunggu %> bukti bayar</b> menunggu konfirmasi. Cek sekarang</a>
+  <% } %>
   <% if (linkReset) { %>
     <section class="panel link-reset">
       <div class="panel-title">Link reset password untuk <%= linkReset.toko %></div>

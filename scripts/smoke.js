@@ -585,6 +585,68 @@ async function uji(nama, fn) {
       assert.equal(r.status, 422);
     });
 
+    // ---------- Bayar Premium lewat aplikasi ----------
+    const emailB = 'smoke-bayar-' + Date.now() + '@contoh.com';
+    const pngB = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const bk = klien();
+    let tokoB, csrfB;
+    await uji('toko upload bukti bayar, jumlah dihitung dari lama langganan', async () => {
+      const t = await bk.token('/register');
+      await bk.req('/register', { method: 'POST', form: { _csrf: t, nama: 'Pemilik Bayar', namaToko: 'Toko Bayar Smoke', email: emailB, password: 'rahasia123' } });
+      tokoB = (await pool.query('SELECT t.id FROM toko t JOIN users u ON u.id = t.user_id WHERE u.email = $1', [emailB])).rows[0].id;
+      csrfB = await bk.token('/pengaturan/paket');
+      const page = await bk.req('/pengaturan/paket');
+      assert.match(page.text, /Upload foto bukti bayar/);
+      const salah = await bk.req('/api/langganan/bukti?hari=7', { method: 'POST', raw: pngB, headers: { 'content-type': 'image/png', 'x-csrf-token': csrfB } });
+      assert.equal(salah.status, 400);
+      const ok = await bk.req('/api/langganan/bukti?hari=90', { method: 'POST', raw: pngB, headers: { 'content-type': 'image/png', 'x-csrf-token': csrfB } });
+      assert.equal(ok.status, 200);
+      const dobel = await bk.req('/api/langganan/bukti?hari=30', { method: 'POST', raw: pngB, headers: { 'content-type': 'image/png', 'x-csrf-token': csrfB } });
+      assert.equal(dobel.status, 400, 'tidak boleh dua permintaan menunggu');
+      const { rows: [b] } = await pool.query(`SELECT * FROM permintaan_bayar WHERE toko_id = $1 AND status = 'menunggu'`, [tokoB]);
+      const harga = require('../src/config/paket').hargaBulanan;
+      assert.equal(b.hari, 90); assert.equal(b.jumlah, harga * 3);
+      assert.match((await bk.req('/pengaturan/paket')).text, /Bukti bayar sedang dicek/);
+    });
+
+    await uji('bukti bayar hanya bisa dilihat admin', async () => {
+      const { rows: [b] } = await pool.query(`SELECT id FROM permintaan_bayar WHERE toko_id = $1 AND status = 'menunggu'`, [tokoB]);
+      const r = await a.req(`/admin/bayar/${b.id}/bukti`);
+      assert.equal(r.status, 200);
+      const bukan = await bk.req(`/admin/bayar/${b.id}/bukti`);
+      assert.notEqual(bukan.status, 200);
+      assert.match((await a.req('/admin/bayar')).text, /Toko Bayar Smoke/);
+    });
+
+    await uji('tolak: alasan tampil ke toko, lalu bisa upload ulang', async () => {
+      const { rows: [b] } = await pool.query(`SELECT id FROM permintaan_bayar WHERE toko_id = $1 AND status = 'menunggu'`, [tokoB]);
+      await a.req(`/admin/bayar/${b.id}/tolak`, { method: 'POST', form: { _csrf: csrf, alasan: 'Nominal tidak sesuai' } });
+      assert.match((await bk.req('/pengaturan/paket')).text, /Nominal tidak sesuai/);
+      const ulang = await bk.req('/api/langganan/bukti?hari=30', { method: 'POST', raw: pngB, headers: { 'content-type': 'image/png', 'x-csrf-token': csrfB } });
+      assert.equal(ulang.status, 200);
+    });
+
+    await uji('konfirmasi: Premium aktif dan pembayaran tercatat sekali saja', async () => {
+      const { rows: [b] } = await pool.query(`SELECT id, jumlah FROM permintaan_bayar WHERE toko_id = $1 AND status = 'menunggu'`, [tokoB]);
+      await a.req(`/admin/bayar/${b.id}/konfirmasi`, { method: 'POST', form: { _csrf: csrf } });
+      await a.req(`/admin/bayar/${b.id}/konfirmasi`, { method: 'POST', form: { _csrf: csrf } });
+      const { rows: [t] } = await pool.query('SELECT premium_sumber FROM toko WHERE id = $1', [tokoB]);
+      assert.equal(t.premium_sumber, 'bayar');
+      const { rows } = await pool.query('SELECT jumlah FROM pembayaran_langganan WHERE toko_id = $1', [tokoB]);
+      assert.deepEqual(rows.map((r) => r.jumlah), [b.jumlah]);
+      const { rows: [s] } = await pool.query('SELECT status, pembayaran_id FROM permintaan_bayar WHERE id = $1', [b.id]);
+      assert.equal(s.status, 'dikonfirmasi'); assert.ok(s.pembayaran_id);
+    });
+
+    await uji('toko bisa membatalkan permintaan yang menunggu', async () => {
+      await bk.req('/api/langganan/bukti?hari=30', { method: 'POST', raw: pngB, headers: { 'content-type': 'image/png', 'x-csrf-token': csrfB } });
+      const r = await bk.req('/langganan/batal', { method: 'POST', form: { _csrf: csrfB } });
+      assert.equal(r.status, 302);
+      const { rows: [n] } = await pool.query(`SELECT COUNT(*)::int AS n FROM permintaan_bayar WHERE toko_id = $1 AND status = 'menunggu'`, [tokoB]);
+      assert.equal(n.n, 0);
+    });
+    await pool.query('DELETE FROM users WHERE email = $1', [emailB]);
+
     await pool.query('DELETE FROM users WHERE email = $1', [emailR]);
     await pool.query(`DELETE FROM partner WHERE nama = 'Partner Smoke'`);
   }
