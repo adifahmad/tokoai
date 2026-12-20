@@ -11,7 +11,7 @@ const PEMBAYARAN_AWAL = [
   ['COD (Bayar di Tempat)', 'Bayar tunai ke kurir', false],
 ];
 
-async function register({ nama, email, password, namaToko }) {
+async function register({ nama, email, password, namaToko, partnerId = null }) {
   const hash = await bcrypt.hash(password, 12);
   return withTransaction(async (c) => {
     const exists = await c.query('SELECT 1 FROM users WHERE email = $1', [email]);
@@ -26,10 +26,10 @@ async function register({ nama, email, password, namaToko }) {
     );
     // Toko baru mendapat masa coba Premium (default 14 hari), lalu otomatis kembali ke Gratis.
     const t = await c.query(
-      `INSERT INTO toko (user_id, nama, premium_sampai, premium_sumber)
-       VALUES ($1, $2, CASE WHEN $3::int > 0 THEN now() + make_interval(days => $3::int) END, CASE WHEN $3::int > 0 THEN 'coba' END)
+      `INSERT INTO toko (user_id, nama, premium_sampai, premium_sumber, partner_id)
+       VALUES ($1, $2, CASE WHEN $3::int > 0 THEN now() + make_interval(days => $3::int) END, CASE WHEN $3::int > 0 THEN 'coba' END, $4)
        RETURNING id, nama`,
-      [u.rows[0].id, namaToko, require('../config/paket').hariMasaCoba]
+      [u.rows[0].id, namaToko, require('../config/paket').hariMasaCoba, partnerId]
     );
     const tokoId = t.rows[0].id;
     for (const [n, w] of KATEGORI_AWAL) {

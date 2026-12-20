@@ -54,7 +54,8 @@
   <% } else if (section === 'admin') { %>
   <div class="nav-section">
     <div class="nav-section-label">Admin</div>
-    <a class="nav-item active" href="/admin">Kelola Toko</a>
+    <a class="nav-item <%= sub === 'admin' ? 'active' : '' %>" href="/admin">Kelola Toko</a>
+    <a class="nav-item <%= sub === 'partner' ? 'active' : '' %>" href="/admin/partner">Partner &amp; Komisi</a>
   </div>
   <% } %>
 </aside>

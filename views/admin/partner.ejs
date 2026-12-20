@@ -1,0 +1,105 @@
+<%- include('../partials/head') %>
+<div class="content-header">
+  <div><h2>Partner &amp; Komisi</h2><p><%= ringkas.partner %> partner aktif, <%= ringkas.toko %> toko lewat referral</p></div>
+</div>
+<div class="content-scroll">
+  <div class="home-stats" style="grid-template-columns:repeat(3,1fr)">
+    <div class="home-stat"><span class="home-stat-label">Partner aktif</span><span class="home-stat-value"><%= ringkas.partner %></span></div>
+    <div class="home-stat"><span class="home-stat-label">Toko lewat referral</span><span class="home-stat-value"><%= ringkas.toko %></span></div>
+    <div class="home-stat"><span class="home-stat-label">Komisi belum dibayar</span><span class="home-stat-value"><%= fmt.rupiah(ringkas.belumCair) %></span></div>
+  </div>
+
+  <section class="panel">
+    <div class="panel-title">Tambah partner</div>
+    <p class="hint">Skema untuk partner baru: bonus <%= fmt.rupiah(skema.bonusAwal) %> saat toko pertama kali bayar, lalu komisi <%= skema.persenKomisi %>% dari setiap pembayaran.
+      <% if (skema.anggaranBonus > 0) { %>Total bonus awal dibatasi <%= fmt.rupiah(skema.anggaranBonus) %>.<% } %>
+      Skema tersimpan per partner, jadi mengubah angka ini nanti tidak mengubah hak partner lama.</p>
+    <form class="partner-form" method="post" action="/admin/partner">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="form-row"><label for="p-nama">Nama</label><input id="p-nama" name="nama" required maxlength="120" placeholder="Rina Marlina"></div>
+      <div class="form-row"><label for="p-wa">Nomor WhatsApp</label><input id="p-wa" name="no_wa" maxlength="30" inputmode="tel" placeholder="081234567890"></div>
+      <div class="form-row"><label for="p-kode">Kode referral <span class="label-opsional">(opsional)</span></label><input id="p-kode" name="kode" maxlength="20" placeholder="Otomatis dari nama"></div>
+      <button class="btn btn-primary" type="submit">Tambah partner</button>
+    </form>
+  </section>
+
+  <% if (!daftar.length) { %>
+    <section class="panel"><p class="muted" style="font-size:13px">Belum ada partner. Tambahkan partner pertama di atas, lalu kirim link referral dan link rekapnya lewat WhatsApp.</p></section>
+  <% } %>
+
+  <% daftar.forEach(function (p) { %>
+    <section class="panel partner-kartu <%= p.aktif ? '' : 'nonaktif' %>">
+      <div class="partner-kepala">
+        <div>
+          <div class="panel-title" style="margin:0"><%= p.nama %> <span class="partner-kode"><%= p.kode %></span><% if (!p.aktif) { %> <span class="plan-pill">Nonaktif</span><% } %></div>
+          <div class="hint">Bonus <%= fmt.rupiah(p.bonus_awal) %> + komisi <%= p.persen_komisi %>%<%= p.no_wa ? ', WA ' + p.no_wa : '' %>, sejak <%= fmt.tanggal(p.created_at) %></div>
+        </div>
+        <div class="partner-angka">
+          <div><b><%= p.toko_total %></b><span>toko</span></div>
+          <div><b><%= p.toko_aktif %></b><span>berlangganan</span></div>
+          <div><b><%= fmt.rupiah(p.bulan_ini) %></b><span>hak bulan ini</span></div>
+          <div><b><%= fmt.rupiah(p.belumCair) %></b><span>belum dibayar</span></div>
+        </div>
+      </div>
+
+      <div class="link-reset-baris">
+        <input type="text" readonly value="<%= p.link.referral %>" id="ref-<%= p.id %>" aria-label="Link referral <%= p.nama %>">
+        <button class="btn btn-sm" type="button" data-salin-dari="ref-<%= p.id %>">Salin link referral</button>
+      </div>
+      <div class="link-reset-baris">
+        <input type="text" readonly value="<%= p.link.laporan %>" id="lap-<%= p.id %>" aria-label="Link rekap <%= p.nama %>">
+        <button class="btn btn-sm" type="button" data-salin-dari="lap-<%= p.id %>">Salin link rekap</button>
+        <% if (p.waLink) { %><a class="btn btn-sm btn-wa" href="<%= p.waLink %>" target="_blank" rel="noopener">Kirim via WhatsApp</a><% } %>
+      </div>
+
+      <% if (p.periode.length) { %>
+        <table class="data-table partner-periode">
+          <thead><tr><th>Bulan</th><th>Bonus</th><th>Komisi</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>
+            <% p.periode.forEach(function (r) { %>
+              <tr>
+                <td><%= r.nama %></td>
+                <td class="mono"><%= fmt.rupiah(r.bonus) %></td>
+                <td class="mono"><%= fmt.rupiah(r.komisi) %></td>
+                <td class="mono"><b><%= fmt.rupiah(r.total) %></b></td>
+                <td>
+                  <% if (r.dicairkan) { %><span class="hint">Dibayar <%= fmt.tanggal(r.dibayar_at) %></span>
+                  <% } else if (!r.selesai) { %><span class="hint">Bulan berjalan</span>
+                  <% } else { %>
+                    <form method="post" action="/admin/partner/<%= p.id %>/cairkan" data-konfirmasi="Tandai komisi <%= p.nama %> bulan <%= r.nama %> (<%= fmt.rupiah(r.total) %>) sudah ditransfer?">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <input type="hidden" name="periode" value="<%= r.periode %>">
+                      <button class="btn btn-sm btn-primary" type="submit">Tandai sudah dibayar</button>
+                    </form>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } else { %>
+        <p class="hint">Belum ada pembayaran dari toko yang dibawa partner ini.</p>
+      <% } %>
+
+      <form method="post" action="/admin/partner/<%= p.id %>/aktif" style="margin-top:10px"
+            data-konfirmasi="<%= p.aktif ? 'Nonaktifkan kode ' + p.kode + '? Pendaftar baru tidak bisa memakai kode ini, dan pembayaran baru tidak menghasilkan komisi.' : 'Aktifkan lagi kode ' + p.kode + '?' %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="aktif" value="<%= p.aktif ? '0' : '1' %>">
+        <button class="link-btn" type="submit"><%= p.aktif ? 'Nonaktifkan partner' : 'Aktifkan lagi' %></button>
+      </form>
+    </section>
+  <% }) %>
+
+  <div class="panel">
+    <div class="panel-title">Pembayaran langganan terbaru</div>
+    <p class="hint">Dicatat otomatis saat kamu menekan Aktifkan di Kelola Toko dengan jumlah lebih dari 0.</p>
+    <% if (!pembayaran.length) { %><p class="muted" style="font-size:13px">Belum ada pembayaran tercatat.</p><% } %>
+    <% pembayaran.forEach(function (b) { %>
+      <div style="padding:9px 0;border-bottom:1px solid var(--border);font-size:13px">
+        <b><%= b.toko %></b>: <%= fmt.rupiah(b.jumlah) %> untuk <%= b.hari %> hari<% if (b.partner_kode) { %>, partner <%= b.partner_kode %> dapat <%= fmt.rupiah(b.bonus + b.komisi) %><% } %>
+        <div class="hint"><%= fmt.tanggal(b.dibayar_at) %> oleh <%= b.oleh %></div>
+      </div>
+    <% }) %>
+  </div>
+</div>
+<%- include('../partials/foot') %>

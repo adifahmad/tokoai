@@ -17,6 +17,16 @@
         .catch(function () { kabar('Tidak bisa menyalin otomatis. Tekan lama teksnya untuk menyalin.'); });
     });
   });
+  // Salin isi kolom teks (dipakai halaman rekap partner).
+  document.querySelectorAll('[data-salin-dari]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var el = document.getElementById(b.getAttribute('data-salin-dari'));
+      if (!el) return;
+      (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject())
+        .then(function () { kabar('Link disalin.'); })
+        .catch(function () { el.select(); kabar('Tekan lama lalu pilih Salin.'); });
+    });
+  });
   var cetak = document.getElementById('nota-cetak');
   if (cetak) cetak.addEventListener('click', function () { window.print(); });
 })();

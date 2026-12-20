@@ -7,6 +7,7 @@ const BATAS = {
     maksProduk: angka(process.env.GRATIS_MAKS_PRODUK, 30),
     chatPerHari: angka(process.env.GRATIS_CHAT_PER_HARI, 5),
     ekstrakPerHari: angka(process.env.GRATIS_EKSTRAK_PER_HARI, 5),
+    trenWebPerHari: angka(process.env.GRATIS_TREN_WEB_PER_HARI, 0), // cari tren di internet: khusus Premium
     insight: false,
     caption: false,
   },
@@ -16,6 +17,8 @@ const BATAS = {
     // Batas wajar untuk menahan biaya token kalau ada penyalahgunaan.
     chatPerHari: angka(process.env.PREMIUM_CHAT_PER_HARI, 100),
     ekstrakPerHari: angka(process.env.PREMIUM_EKSTRAK_PER_HARI, 200),
+    // Pencarian web berbayar per pencarian di Groq, jadi dibatasi lebih ketat.
+    trenWebPerHari: angka(process.env.PREMIUM_TREN_WEB_PER_HARI, 10),
     insight: true,
     caption: true,
   },
@@ -29,6 +32,13 @@ module.exports = {
   infoPembayaran: process.env.INFO_PEMBAYARAN || '',
   // Nomor WhatsApp admin untuk konfirmasi pembayaran, format internasional tanpa +, mis. 6281234567890
   waAdmin: (process.env.WA_ADMIN || '').replace(/\D/g, ''),
+  // Program partner (skema Perintis). Angka untuk partner baru; partner lama memakai angka saat ia didaftarkan.
+  partner: {
+    bonusAwal: angka(process.env.PARTNER_BONUS_AWAL, 15000),
+    persenKomisi: angka(process.env.PARTNER_PERSEN_KOMISI, 30),
+    // Total bonus awal yang boleh dibayarkan untuk semua partner. 0 = tanpa batas.
+    anggaranBonus: angka(process.env.PARTNER_ANGGARAN_BONUS, 500000),
+  },
   // Email yang boleh membuka halaman admin, dipisah koma.
   emailAdmin: (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
 };

@@ -26,7 +26,7 @@
       <tbody>
         <% daftar.forEach(function (t) { %>
           <tr>
-            <td class="row-head" data-label=""><%= t.nama %><div class="hint">ID <%= t.id %><%= t.kota ? ', ' + t.kota : '' %></div></td>
+            <td class="row-head" data-label=""><%= t.nama %><div class="hint">ID <%= t.id %><%= t.kota ? ', ' + t.kota : '' %><%= t.partner_kode ? ', via ' + t.partner_kode : '' %></div></td>
             <td data-label="Pemilik"><%= t.pemilik %><div class="hint"><%= t.email %> <%= t.email_terverifikasi_at ? '· terverifikasi' : '· belum verifikasi' %></div></td>
             <td class="mono" data-label="Produk"><%= t.produk %></td>
             <td class="mono" data-label="Pesanan"><%= t.pesanan %></td>
@@ -44,6 +44,7 @@
                   <option value="90">+90 hari</option>
                   <option value="365">+1 tahun</option>
                 </select>
+                <input class="input-bayar" type="text" name="jumlah" inputmode="numeric" placeholder="Rp dibayar" aria-label="Jumlah dibayar (Rp). Kosong = harga normal, 0 = gratis" title="Kosong = harga normal × bulan. Isi 0 kalau Premium diberikan gratis.">
                 <button class="btn btn-sm btn-primary" type="submit">Aktifkan</button>
               </form>
               <% if (t.st.premium) { %>
@@ -69,7 +70,7 @@
     <% if (!riwayat.length) { %><p class="muted" style="font-size:13px">Belum ada aktivasi Premium.</p><% } %>
     <% riwayat.forEach(function (r) { %>
       <div style="padding:9px 0;border-bottom:1px solid var(--border);font-size:13px">
-        <b><%= r.toko %></b>: <%= r.aksi === 'aktifkan' ? 'Premium +' + r.hari + ' hari' : 'Premium dicabut' %>
+        <b><%= r.toko %></b>: <%= r.aksi === 'aktifkan' ? 'Premium +' + r.hari + ' hari' : 'Premium dicabut' %><%= r.catatan ? ' (' + r.catatan + ')' : '' %>
         <div class="hint"><%= fmt.waktuRelatif(r.created_at) %> oleh <%= r.oleh %></div>
       </div>
     <% }) %>

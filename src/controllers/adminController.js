@@ -4,6 +4,7 @@ const { query } = require('../config/db');
 const resetService = require('../services/resetPasswordService');
 const urlAplikasi = require('../utils/urlAplikasi');
 const wa = require('../utils/whatsapp');
+const partnerService = require('../services/partnerService');
 
 // Halaman admin disamarkan sebagai 404 untuk pengguna biasa.
 exports.wajibAdmin = (req, res, next) => {
@@ -32,9 +33,22 @@ exports.index = async (req, res) => {
 exports.aktifkan = async (req, res) => {
   const hari = Math.min(366, Math.max(1, Number.parseInt(req.body.hari, 10) || 30));
   const catatan = String(req.body.catatan || '').trim().slice(0, 200);
-  const hasil = await paketService.aktifkanPremium(Number(req.params.id), hari, req.session.user.email, catatan);
-  if (hasil) req.flash('ok', `Premium "${hasil.nama}" aktif sampai ${new Date(hasil.premium_sampai).toLocaleDateString('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' })}.`);
-  else req.flash('error', 'Toko tidak ditemukan.');
+  // Uang yang benar-benar diterima. Kosong = harga bulanan × jumlah bulan; 0 = Premium gratis (tanpa komisi).
+  const isian = String(req.body.jumlah ?? '').replace(/\D/g, '');
+  const jumlah = isian === '' ? paketService.cfg.hargaBulanan * Math.max(1, Math.round(hari / 30)) : Math.min(100000000, Number(isian));
+  const tokoId = Number(req.params.id);
+  const hasil = await paketService.aktifkanPremium(tokoId, hari, req.session.user.email, catatan);
+  if (!hasil) { req.flash('error', 'Toko tidak ditemukan.'); return res.redirect('/admin'); }
+  const sampai = new Date(hasil.premium_sampai).toLocaleDateString('id-ID', { dateStyle: 'long', timeZone: 'Asia/Jakarta' });
+  let pesan = `Premium "${hasil.nama}" aktif sampai ${sampai}.`;
+  if (jumlah > 0) {
+    const b = await partnerService.catatPembayaran({ tokoId, jumlah, hari, oleh: req.session.user.email, catatan });
+    pesan += ` Pembayaran Rp${jumlah.toLocaleString('id-ID')} dicatat.`;
+    if (b && b.partner_id) pesan += ` Hak partner: Rp${(b.bonus + b.komisi).toLocaleString('id-ID')}${b.bonus ? ' (termasuk bonus awal)' : ''}.`;
+  } else {
+    pesan += ' Dicatat sebagai Premium gratis, tanpa pembayaran.';
+  }
+  req.flash('ok', pesan);
   res.redirect('/admin');
 };
 

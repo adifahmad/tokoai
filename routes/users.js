@@ -9,6 +9,7 @@ var analitik = require('../src/controllers/analitikController');
 var pengaturan = require('../src/controllers/pengaturanController');
 var chat = require('../src/controllers/chatController');
 var admin = require('../src/controllers/adminController');
+var partnerAdmin = require('../src/controllers/partnerController');
 var auth = require('../src/controllers/authController');
 var emailService = require('../src/services/emailService');
 var rateLimit = require('express-rate-limit');
@@ -116,6 +117,10 @@ module.exports = function (pool) {
   router.post('/admin/toko/:id(\\d+)/premium', admin.wajibAdmin, h(admin.aktifkan));
   router.post('/admin/toko/:id(\\d+)/cabut', admin.wajibAdmin, h(admin.cabut));
   router.post('/admin/toko/:id(\\d+)/reset-password', admin.wajibAdmin, h(admin.linkReset));
+  router.get('/admin/partner', admin.wajibAdmin, h(partnerAdmin.index));
+  router.post('/admin/partner', admin.wajibAdmin, h(partnerAdmin.tambah));
+  router.post('/admin/partner/:id(\\d+)/aktif', admin.wajibAdmin, h(partnerAdmin.ubahAktif));
+  router.post('/admin/partner/:id(\\d+)/cairkan', admin.wajibAdmin, h(partnerAdmin.cairkan));
   router.post('/pengaturan/pengiriman', h(pengaturan.simpanPengiriman));
 
   // API (dipanggil lewat fetch dari browser)

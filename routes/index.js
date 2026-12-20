@@ -55,6 +55,11 @@ module.exports = function (pool) {
   router.post('/register', guestOnly, h(auth.register));
   router.post('/logout', auth.logout);
 
+  // Program partner: link referral pendek dan laporan komisi untuk partner (token acak, tanpa login).
+  var partnerCtl = require('../src/controllers/partnerController');
+  router.get('/r/:kode([A-Za-z0-9]{3,20})', auth.linkPartner);
+  router.get('/partner/:token([a-f0-9]{32})', notaLimiter, h(partnerCtl.laporan));
+
   // Lupa password. Dibatasi per IP supaya tidak dipakai untuk spam email.
   var lupaLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,

@@ -1,4 +1,5 @@
 const authService = require('../services/authService');
+const partnerService = require('../services/partnerService');
 const resetService = require('../services/resetPasswordService');
 const verifikasiService = require('../services/verifikasiEmailService');
 const emailService = require('../services/emailService');
@@ -36,7 +37,13 @@ exports.login = async (req, res) => {
   res.redirect('/');
 };
 
-exports.showRegister = (req, res) => res.render('auth/register', { title: 'Daftar', errors: [], old: {} });
+// Kode referral dari link partner (?ref=KODE). Hanya diisikan ke form; dicek ulang saat daftar.
+exports.showRegister = (req, res) => res.render('auth/register', {
+  title: 'Daftar', errors: [], old: { ref: partnerService.normalKode(req.query.ref) },
+});
+
+// Link pendek partner: /r/RINA
+exports.linkPartner = (req, res) => res.redirect('/register?ref=' + encodeURIComponent(partnerService.normalKode(req.params.kode)));
 
 exports.register = async (req, res) => {
   const errors = [];
@@ -44,14 +51,18 @@ exports.register = async (req, res) => {
     nama: teks(req.body.nama, { wajib: true, maks: 120, label: 'Nama' }, errors),
     namaToko: teks(req.body.namaToko, { wajib: true, maks: 120, label: 'Nama toko' }, errors),
     email: teks(req.body.email, { wajib: true, maks: 160, label: 'Email' }, errors).toLowerCase(),
+    ref: partnerService.normalKode(req.body.ref),
   };
   const password = String(req.body.password || '');
   if (old.email && !EMAIL_RE.test(old.email)) errors.push('Format email tidak valid.');
   if (password.length < 8) errors.push('Password minimal 8 karakter.');
+  const rawRef = String(req.body.ref || '').trim();
+  const partner = old.ref ? await partnerService.cariAktif(old.ref) : null;
+  if (rawRef && !partner) errors.push('Kode referral tidak ditemukan. Periksa lagi, atau kosongkan saja.');
   if (errors.length) return res.status(422).render('auth/register', { title: 'Daftar', errors, old });
 
   try {
-    const user = await authService.register({ ...old, password });
+    const user = await authService.register({ nama: old.nama, namaToko: old.namaToko, email: old.email, password, partnerId: partner ? partner.id : null });
     await simpanSesi(req, user);
     // Email verifikasi dikirim di latar; gagal kirim tidak menggagalkan pendaftaran.
     await verifikasiService.kirim(req, user).catch((err) => console.error('[verifikasi-email]', err.message));

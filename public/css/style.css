@@ -901,3 +901,36 @@ body.nota-page { display: block; height: auto; overflow: auto; background: var(-
 
 /* Elemen dengan atribut hidden selalu disembunyikan, walau punya class .btn */
 [hidden] { display: none !important; }
+
+/* ===== Program partner ===== */
+.label-opsional { font-weight: 500; color: var(--text-muted); }
+.input-bayar { width: 104px; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border-mid); font-family: inherit; font-size: 12px; background: var(--white); }
+.partner-form { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 12px; align-items: end; }
+.partner-form .form-row { margin: 0; }
+.partner-kartu.nonaktif { opacity: .6; }
+.partner-kepala { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.partner-kode { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; color: var(--plum); background: var(--plum-pale); padding: 3px 8px; border-radius: 6px; }
+.partner-angka { display: flex; gap: 18px; flex-wrap: wrap; }
+.partner-angka div { display: flex; flex-direction: column; min-width: 70px; }
+.partner-angka b { font-family: 'JetBrains Mono', monospace; font-size: 15px; color: var(--text); }
+.partner-angka span { font-size: 11.5px; color: var(--text-muted); }
+.partner-periode { margin-top: 14px; }
+.rekap-partner .rekap-link { margin-top: 18px; }
+.rekap-partner .rekap-link label { font-size: 12.5px; font-weight: 700; }
+.rekap-partner .rekap-link .hint { margin-top: 8px; }
+.rekap-angka { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0 6px; }
+.rekap-angka div { background: var(--cream); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.rekap-angka b { font-family: 'JetBrains Mono', monospace; font-size: 15px; color: var(--plum); }
+.rekap-angka span { font-size: 11.5px; color: var(--text-muted); }
+.rekap-judul { font-family: 'Fraunces', serif; font-size: 16px; color: var(--plum); margin: 22px 0 6px; }
+.rekap-status { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--plum-pale); color: var(--plum); }
+.rekap-status.aktif { background: var(--sage-light); color: var(--sage); }
+.rekap-status.coba { background: var(--marigold-pale); color: var(--marigold-deep); }
+.rekap-status.mati { background: var(--border); color: var(--text-muted); }
+.rekap-kaki { text-align: left; line-height: 1.55; }
+@media (max-width: 760px) {
+  .partner-form { grid-template-columns: 1fr; }
+  .partner-angka { gap: 12px; }
+}
+.rekap-tabel .nota-angka .nota-sub { font-family: 'Plus Jakarta Sans', sans-serif; }
+.partner-form { margin-top: 12px; }

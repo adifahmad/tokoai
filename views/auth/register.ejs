@@ -21,6 +21,8 @@
         </div>
         <div class="hint">Minimal 8 karakter.</div>
       </div>
+      <div class="form-row"><label for="ref">Kode referral <span class="label-opsional">(opsional)</span></label>
+        <input id="ref" name="ref" value="<%= old.ref || '' %>" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Dari partner TokoAI, kalau ada"></div>
       <button class="btn btn-primary" type="submit">Buat akun</button>
       <p class="auth-switch">Sudah punya akun? <a href="/login">Masuk</a></p>
     </form>
