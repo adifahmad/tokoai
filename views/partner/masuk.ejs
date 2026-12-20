@@ -1,0 +1,23 @@
+<%- include('../partials/auth-head') %>
+  <%- include('_story') %>
+  <main class="auth-panel">
+    <form class="auth-form" method="post" action="/partner/masuk">
+      <h2>Masuk sebagai partner</h2>
+      <p class="lead">Pakai email dan password yang kamu buat saat aktivasi.</p>
+      <% if (error) { %><div class="form-error" role="alert"><%= error %></div><% } %>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="form-row"><label for="email">Email</label>
+        <input id="email" name="email" type="email" value="<%= email %>" autocomplete="username" required autofocus></div>
+      <div class="form-row"><label for="password">Password</label>
+        <div class="pw-field">
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button class="pw-toggle" type="button" data-toggle-pw="password" aria-label="Tampilkan password">Lihat</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" type="submit">Masuk</button>
+      <p class="auth-switch">Lupa password? <% if (waAdmin) { %><a href="<%= waAdmin %>" target="_blank" rel="noopener">Hubungi admin lewat WhatsApp</a><% } else { %>Hubungi admin TokoAI<% } %></p>
+      <p class="auth-switch">Pemilik toko? <a href="/login">Masuk ke TokoAI</a></p>
+    </form>
+  </main>
+<script src="/js/auth.js"></script>
+</body></html>

@@ -1,0 +1,51 @@
+<%- include('_atas') %>
+  <p class="partner-intro">Caption dan pesan di bawah sudah berisi link referralmu. Tinggal salin, atau unduh gambarnya lalu posting.</p>
+
+  <% materi.forEach(function (m) { %>
+    <section class="partner-blok materi-kartu">
+      <h2 class="rekap-judul"><%= m.judul %></h2>
+      <p class="hint"><%= m.keterangan %><% if (m.berlakuSampai) { %> Berlaku sampai <%= fmt.tanggal(m.berlakuSampai + 'T12:00:00+07:00') %>.<% } %></p>
+      <div class="materi-file">
+        <% m.file.forEach(function (f) { %>
+          <figure>
+            <% if (f.jenis === 'video') { %>
+              <video src="<%= f.url %>" poster="<%= f.poster %>" controls preload="none" playsinline></video>
+            <% } else { %>
+              <img src="<%= f.url %>" alt="<%= f.nama %>" loading="lazy">
+            <% } %>
+            <a class="btn btn-sm" href="<%= f.url %>" download="<%= f.nama %>">Unduh</a>
+          </figure>
+        <% }) %>
+      </div>
+      <% if (m.caption) { %>
+        <label class="partner-label" for="cap-<%= m.id %>">Caption</label>
+        <textarea id="cap-<%= m.id %>" class="materi-teks" readonly rows="6"><%= m.caption %></textarea>
+        <button class="btn btn-sm" type="button" data-salin-dari="cap-<%= m.id %>">Salin caption</button>
+      <% } %>
+    </section>
+  <% }) %>
+
+  <section class="partner-blok">
+    <h2 class="rekap-judul">Pesan siap kirim</h2>
+    <% pesan.forEach(function (m) { %>
+      <div class="materi-pesan">
+        <label class="partner-label" for="msg-<%= m.id %>"><%= m.judul %></label>
+        <textarea id="msg-<%= m.id %>" class="materi-teks" readonly rows="7"><%= m.teks %></textarea>
+        <div class="partner-aksi">
+          <button class="btn btn-sm" type="button" data-salin-dari="msg-<%= m.id %>">Salin pesan</button>
+          <a class="btn btn-sm btn-wa" href="<%= m.wa %>" target="_blank" rel="noopener">Kirim lewat WhatsApp</a>
+        </div>
+      </div>
+    <% }) %>
+  </section>
+
+  <section class="partner-blok">
+    <h2 class="rekap-judul">Aturan promosi</h2>
+    <ul class="partner-aturan">
+      <li>Jangan kirim spam: DM, komentar, atau pesan massal ke orang yang tidak kamu kenal.</li>
+      <li>Jangan janjikan hal yang tidak ada, misalnya "AI 100% akurat", "omzet pasti naik", atau "gratis selamanya".</li>
+      <li>Jangan memungut biaya apa pun dari toko atas nama TokoAI.</li>
+      <li>Harga dan klaim di materi jangan diubah.</li>
+    </ul>
+  </section>
+<%- include('_bawah') %>

@@ -1,5 +1,6 @@
 // Program partner: kode referral, pencatatan pembayaran langganan, dan komisi.
 const { query, withTransaction } = require('../config/db');
+const bcrypt = require('bcrypt');
 const cfg = require('../config/paket');
 
 const periodeWIB = (kolom) => `to_char(${kolom} AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM')`;
@@ -145,11 +146,39 @@ async function cairkan(partnerId, periode, oleh) {
   return rows[0] || null;
 }
 
-// Buat link rekap baru; link lama otomatis tidak berlaku.
+// Reset akses: buat link aktivasi baru dan hapus password lama.
+// Link lama mati, partner harus membuat password baru lewat link yang baru.
 async function gantiToken(id) {
   const { rows } = await query(
-    `UPDATE partner SET token = replace(gen_random_uuid()::text, '-', '') WHERE id = $1 RETURNING nama`, [id]);
+    `UPDATE partner SET token = replace(gen_random_uuid()::text, '-', ''), password_hash = NULL
+      WHERE id = $1 RETURNING nama`, [id]);
   return rows[0] || null;
+}
+
+// Aktivasi lewat link: simpan email & password, lalu ganti token supaya link tidak bisa dipakai lagi.
+async function aktivasi(token, email, password) {
+  const hash = await bcrypt.hash(password, 12);
+  try {
+    const { rows } = await query(
+      `UPDATE partner SET email = $2, password_hash = $3, aktivasi_at = now(),
+                          token = replace(gen_random_uuid()::text, '-', '')
+        WHERE token = $1 AND password_hash IS NULL RETURNING id, nama, email`,
+      [token, email, hash]
+    );
+    return rows[0] || null;
+  } catch (err) {
+    if (err.code === '23505') throw Object.assign(new Error('Email ini sudah dipakai akun partner lain.'), { status: 409 });
+    throw err;
+  }
+}
+
+const HASH_PALSU = '$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinval';
+async function login(email, password) {
+  const { rows } = await query('SELECT id, nama, email, password_hash FROM partner WHERE lower(email) = lower($1)', [email]);
+  const p = rows[0];
+  // Selalu jalankan bcrypt agar waktu respons tidak membocorkan apakah email terdaftar.
+  const cocok = await bcrypt.compare(password, (p && p.password_hash) || HASH_PALSU);
+  return p && p.password_hash && cocok ? { id: p.id, nama: p.nama, email: p.email } : null;
 }
 
 async function byToken(token) {
@@ -163,5 +192,5 @@ async function byId(id) {
 }
 
 module.exports = {
-  normalKode, cariAktif, buat, setAktif, catatPembayaran, rekap, daftar, tokoPartner, pembayaranTerbaru, cairkan, gantiToken, byToken, byId,
+  normalKode, cariAktif, buat, setAktif, catatPembayaran, rekap, daftar, tokoPartner, pembayaranTerbaru, cairkan, gantiToken, aktivasi, login, byToken, byId,
 };

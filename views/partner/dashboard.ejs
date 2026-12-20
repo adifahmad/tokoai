@@ -1,0 +1,55 @@
+<%- include('_atas') %>
+  <div class="rekap-angka">
+    <div><b><%= ringkas.toko %></b><span>toko daftar</span></div>
+    <div><b><%= ringkas.berlangganan %></b><span>berlangganan</span></div>
+    <div><b><%= fmt.rupiah(ringkas.belumCair) %></b><span>belum dibayar</span></div>
+  </div>
+
+  <% if (!ringkas.toko) { %>
+    <section class="partner-mulai">
+      <h2>Mulai dari sini</h2>
+      <ol>
+        <li>Salin link referralmu di atas.</li>
+        <li>Ambil video, gambar, dan caption di <a href="/partner/materi">Materi promosi</a>.</li>
+        <li>Kirim ke teman atau grup yang jualan online.</li>
+      </ol>
+      <a class="btn btn-wa" href="<%= waBagikan %>" target="_blank" rel="noopener">Bagikan lewat WhatsApp</a>
+    </section>
+  <% } %>
+
+  <section class="partner-blok">
+    <h2 class="rekap-judul">Komisi per bulan</h2>
+    <% if (!periode.length) { %>
+      <p class="hint">Belum ada komisi. Komisi muncul setelah toko yang kamu ajak membayar langganan.</p>
+    <% } else { %>
+      <table class="nota-item rekap-tabel"><tbody>
+        <% periode.forEach(function (r) { %>
+          <tr>
+            <td><%= r.nama %><div class="nota-sub">Bonus <%= fmt.rupiah(r.bonus) %> + komisi <%= fmt.rupiah(r.komisi) %></div></td>
+            <td class="nota-angka"><b><%= fmt.rupiah(r.total) %></b>
+              <div class="nota-sub"><%= r.dicairkan ? 'Dibayar ' + fmt.tanggal(r.dibayar_at) : (r.selesai ? 'Menunggu transfer' : 'Bulan berjalan') %></div></td>
+          </tr>
+        <% }) %>
+      </tbody></table>
+    <% } %>
+  </section>
+
+  <section class="partner-blok">
+    <h2 class="rekap-judul">Toko yang kamu ajak</h2>
+    <% if (!toko.length) { %>
+      <p class="hint">Belum ada toko yang daftar dengan kodemu.</p>
+    <% } else { %>
+      <table class="nota-item rekap-tabel"><tbody>
+        <% toko.forEach(function (t) { %>
+          <tr>
+            <td><%= t.nama %><div class="nota-sub">Daftar <%= fmt.tanggal(t.created_at) %></div></td>
+            <td class="nota-angka"><span class="rekap-status <%= t.status.kelas %>"><%= t.status.label %></span>
+              <% if (t.hak) { %><div class="nota-sub">Hakmu <%= fmt.rupiah(t.hak) %></div><% } %></td>
+          </tr>
+        <% }) %>
+      </tbody></table>
+    <% } %>
+  </section>
+
+  <p class="nota-kaki rekap-kaki">Bonus <%= fmt.rupiah(partner.bonus_awal) %> dihitung saat toko pertama kali membayar. Komisi <%= partner.persen_komisi %>% dihitung dari setiap pembayaran langganan. Komisi dibayar tiap tanggal 5 untuk bulan sebelumnya.</p>
+<%- include('_bawah') %>

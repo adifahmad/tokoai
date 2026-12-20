@@ -519,26 +519,50 @@ async function uji(nama, fn) {
       assert.deepEqual(rows.map((b) => [b.jumlah, b.bonus, b.komisi, b.partner_id]), [[12000, 15000, 3600, partnerR.id], [12000, 0, 3600, partnerR.id]]);
     });
 
-    await uji('rekap partner bisa dibuka lewat token, tanpa data pribadi', async () => {
+    const emailP = 'partner-' + Date.now() + '@contoh.com';
+    await uji('partner aktivasi lewat link, lalu dashboard tampil tanpa data pribadi', async () => {
       const d = klien();
-      const r = await d.req('/partner/' + partnerR.token);
-      assert.equal(r.status, 200);
-      assert.match(r.text, /Toko Ref Smoke/); assert.match(r.text, /Rp22\.200/);
-      assert.ok(!r.text.includes(emailR), 'email pemilik toko tidak boleh tampil');
-      const salah = await d.req('/partner/' + 'f'.repeat(32));
-      assert.equal(salah.status, 404);
+      const form = await d.req('/partner/' + partnerR.token);
+      assert.equal(form.status, 200); assert.match(form.text, /Aktifkan akun partner/);
+      const t = await d.token('/partner/' + partnerR.token);
+      const beda = await d.req('/partner/' + partnerR.token, { method: 'POST', form: { _csrf: t, email: emailP, password: 'rahasia123', konfirmasi: 'beda12345' } });
+      assert.equal(beda.status, 422);
+      const r = await d.req('/partner/' + partnerR.token, { method: 'POST', form: { _csrf: t, email: emailP, password: 'rahasia123', konfirmasi: 'rahasia123' } });
+      assert.equal(r.status, 302); assert.equal(r.location, '/partner');
+      const dash = await d.req('/partner');
+      assert.equal(dash.status, 200);
+      assert.match(dash.text, /Toko Ref Smoke/); assert.match(dash.text, /Rp22\.200/);
+      assert.ok(!dash.text.includes(emailR), 'email pemilik toko tidak boleh tampil');
+      const materi = await d.req('/partner/materi');
+      assert.equal(materi.status, 200);
+      assert.ok(materi.text.includes('/r/' + partnerR.kode), 'caption harus berisi link referral partner');
+      // link aktivasi sekali pakai
+      assert.match((await klien().req('/partner/' + partnerR.token)).text, /tidak berlaku/);
     });
 
-    await uji('ganti link rekap: link lama mati, link baru jalan', async () => {
-      const lama = partnerR.token;
+    await uji('dashboard partner wajib login; login partner salah ditolak', async () => {
+      const d = klien();
+      const r = await d.req('/partner');
+      assert.equal(r.status, 302); assert.equal(r.location, '/partner/masuk');
+      const t = await d.token('/partner/masuk');
+      const salah = await d.req('/partner/masuk', { method: 'POST', form: { _csrf: t, email: emailP, password: 'salah1234' } });
+      assert.equal(salah.status, 401);
+      const t2 = await d.token('/partner/masuk');
+      const ok = await d.req('/partner/masuk', { method: 'POST', form: { _csrf: t2, email: emailP, password: 'rahasia123' } });
+      assert.equal(ok.status, 302); assert.equal(ok.location, '/partner');
+      // akun toko biasa tidak bisa login sebagai partner
+      assert.equal((await d.req('/admin')).status, 302);
+    });
+
+    await uji('reset akses: password lama mati, link aktivasi baru jalan', async () => {
       const r = await a.req(`/admin/partner/${partnerR.id}/ganti-link`, { method: 'POST', form: { _csrf: csrf } });
       assert.equal(r.status, 302);
-      const { rows: [p] } = await pool.query('SELECT token FROM partner WHERE id = $1', [partnerR.id]);
-      assert.notEqual(p.token, lama);
+      const { rows: [p] } = await pool.query('SELECT token, password_hash FROM partner WHERE id = $1', [partnerR.id]);
+      assert.equal(p.password_hash, null);
       const d = klien();
-      assert.equal((await d.req('/partner/' + lama)).status, 404);
-      assert.equal((await d.req('/partner/' + p.token)).status, 200);
-      partnerR.token = p.token;
+      const t = await d.token('/partner/masuk');
+      assert.equal((await d.req('/partner/masuk', { method: 'POST', form: { _csrf: t, email: emailP, password: 'rahasia123' } })).status, 401);
+      assert.match((await d.req('/partner/' + p.token)).text, /Aktifkan akun partner/);
     });
 
     await uji('komisi bulan berjalan tidak bisa ditandai dibayar, bulan lalu bisa', async () => {

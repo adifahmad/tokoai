@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title><%= title %> · Partner TokoAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css"></head>
+<body class="partner-page" data-flash-tipe="<%= flash ? flash.tipe : '' %>" data-flash-pesan="<%= flash ? flash.pesan : '' %>">
+<header class="partner-bar">
+  <div class="partner-bar-isi">
+    <a class="partner-merek" href="/partner"><span class="dot"></span>TokoAI <small>Partner</small></a>
+    <nav class="partner-nav" aria-label="Menu partner">
+      <a href="/partner" class="<%= tab === 'ringkasan' ? 'aktif' : '' %>">Ringkasan</a>
+      <a href="/partner/materi" class="<%= tab === 'materi' ? 'aktif' : '' %>">Materi promosi</a>
+    </nav>
+    <form method="post" action="/partner/keluar"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="partner-keluar" type="submit">Keluar</button></form>
+  </div>
+</header>
+<main class="partner-isi">
+  <% if (!partner.aktif) { %><div class="form-error" role="alert">Kode referralmu sedang nonaktif. Pendaftar baru tidak tercatat ke kodemu. Hubungi admin TokoAI.</div><% } %>
+  <section class="partner-link">
+    <div>
+      <span class="partner-label">Link referralmu</span>
+      <div class="link-reset-baris">
+        <input id="link-ref" type="text" readonly value="<%= link %>" aria-label="Link referral">
+        <button class="btn btn-sm" type="button" data-salin-dari="link-ref">Salin</button>
+      </div>
+      <p class="hint">Atau minta calon pengguna mengisi kode <b class="partner-kode"><%= partner.kode %></b> saat daftar.</p>
+    </div>
+  </section>

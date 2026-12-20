@@ -45,11 +45,17 @@
         <input type="text" readonly value="<%= p.link.referral %>" id="ref-<%= p.id %>" aria-label="Link referral <%= p.nama %>">
         <button class="btn btn-sm" type="button" data-salin-dari="ref-<%= p.id %>">Salin link referral</button>
       </div>
-      <div class="link-reset-baris">
-        <input type="text" readonly value="<%= p.link.laporan %>" id="lap-<%= p.id %>" aria-label="Link rekap <%= p.nama %>">
-        <button class="btn btn-sm" type="button" data-salin-dari="lap-<%= p.id %>">Salin link rekap</button>
-        <% if (p.waLink) { %><a class="btn btn-sm btn-wa" href="<%= p.waLink %>" target="_blank" rel="noopener">Kirim via WhatsApp</a><% } %>
-      </div>
+      <% if (p.sudahAktivasi) { %>
+        <p class="hint partner-status-login">Dashboard partner aktif, login dengan <b><%= p.email %></b>.
+          <% if (p.waLink) { %><a href="<%= p.waLink %>" target="_blank" rel="noopener">Kirim ulang link referral &amp; dashboard via WhatsApp</a><% } %></p>
+      <% } else { %>
+        <div class="link-reset-baris">
+          <input type="text" readonly value="<%= p.link.aktivasi %>" id="akt-<%= p.id %>" aria-label="Link aktivasi <%= p.nama %>">
+          <button class="btn btn-sm" type="button" data-salin-dari="akt-<%= p.id %>">Salin link aktivasi</button>
+          <% if (p.waLink) { %><a class="btn btn-sm btn-wa" href="<%= p.waLink %>" target="_blank" rel="noopener">Kirim via WhatsApp</a><% } %>
+        </div>
+        <p class="hint">Belum aktivasi. Link ini sekali pakai, untuk partner membuat password dashboard.</p>
+      <% } %>
 
       <% if (p.periode.length) { %>
         <table class="data-table partner-periode">
@@ -82,9 +88,9 @@
 
       <div class="partner-aksi">
         <form method="post" action="/admin/partner/<%= p.id %>/ganti-link"
-              data-konfirmasi="Ganti link rekap <%= p.nama %>? Link lama langsung tidak bisa dibuka, jadi kirim ulang link yang baru ke <%= p.nama %>.">
+              data-konfirmasi="Reset akses <%= p.nama %>? Password dan link aktivasi lama langsung tidak berlaku. Kirim link aktivasi yang baru ke <%= p.nama %>.">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button class="link-btn" type="submit">Ganti link rekap</button>
+          <button class="link-btn" type="submit">Reset akses login</button>
         </form>
         <form method="post" action="/admin/partner/<%= p.id %>/aktif"
               data-konfirmasi="<%= p.aktif ? 'Nonaktifkan kode ' + p.kode + '? Pendaftar baru tidak bisa memakai kode ini, dan pembayaran baru tidak menghasilkan komisi.' : 'Aktifkan lagi kode ' + p.kode + '?' %>">

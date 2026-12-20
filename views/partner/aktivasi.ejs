@@ -1,0 +1,32 @@
+<%- include('../partials/auth-head') %>
+  <%- include('_story') %>
+  <main class="auth-panel">
+    <% if (!valid) { %>
+      <div class="auth-form">
+        <h2><%= sudah ? 'Akun partner sudah aktif' : 'Link tidak berlaku' %></h2>
+        <p class="lead"><%= sudah ? 'Link aktivasi hanya dipakai sekali. Masuk dengan email dan password yang sudah kamu buat.' : 'Link aktivasi ini sudah dipakai atau sudah diganti. Minta link baru ke admin TokoAI.' %></p>
+        <a class="btn btn-primary" href="/partner/masuk">Masuk sebagai partner</a>
+      </div>
+    <% } else { %>
+      <form class="auth-form" method="post" action="/partner/<%= token %>">
+        <h2>Halo, <%= partner.nama %></h2>
+        <p class="lead">Buat email dan password untuk dashboard partner. Link ini hanya bisa dipakai sekali.</p>
+        <% if (errors.length) { %><div class="form-error" role="alert"><%= errors.join(' ') %></div><% } %>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-row"><label for="email">Email</label>
+          <input id="email" name="email" type="email" value="<%= old.email || '' %>" autocomplete="username" required autofocus></div>
+        <div class="form-row"><label for="password">Password</label>
+          <div class="pw-field">
+            <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+            <button class="pw-toggle" type="button" data-toggle-pw="password" aria-label="Tampilkan password">Lihat</button>
+          </div>
+          <div class="hint">Minimal 8 karakter.</div>
+        </div>
+        <div class="form-row"><label for="konfirmasi">Ulangi password</label>
+          <input id="konfirmasi" name="konfirmasi" type="password" minlength="8" autocomplete="new-password" required></div>
+        <button class="btn btn-primary" type="submit">Aktifkan akun partner</button>
+      </form>
+    <% } %>
+  </main>
+<script src="/js/auth.js"></script>
+</body></html>

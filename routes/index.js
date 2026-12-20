@@ -58,7 +58,19 @@ module.exports = function (pool) {
   // Program partner: link referral pendek dan laporan komisi untuk partner (token acak, tanpa login).
   var partnerCtl = require('../src/controllers/partnerController');
   router.get('/r/:kode([A-Za-z0-9]{3,20})', auth.linkPartner);
-  router.get('/partner/:token([a-f0-9]{32})', notaLimiter, h(partnerCtl.laporan));
+  var partnerLoginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false,
+    handler: function (req, res) {
+      res.status(429).render('partner/masuk', { title: 'Masuk partner', email: '', waAdmin: null, error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' });
+    },
+  });
+  router.get('/partner/masuk', partnerCtl.showMasuk);
+  router.post('/partner/masuk', partnerLoginLimiter, h(partnerCtl.masuk));
+  router.post('/partner/keluar', partnerCtl.keluar);
+  router.get('/partner', partnerCtl.wajibPartner, h(partnerCtl.dashboard));
+  router.get('/partner/materi', partnerCtl.wajibPartner, h(partnerCtl.materi));
+  router.get('/partner/:token([a-f0-9]{32})', notaLimiter, h(partnerCtl.showAktivasi));
+  router.post('/partner/:token([a-f0-9]{32})', partnerLoginLimiter, h(partnerCtl.aktivasi));
 
   // Lupa password. Dibatasi per IP supaya tidak dipakai untuk spam email.
   var lupaLimiter = rateLimit({

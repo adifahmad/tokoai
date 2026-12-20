@@ -23,10 +23,13 @@
       var el = document.getElementById(b.getAttribute('data-salin-dari'));
       if (!el) return;
       (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject())
-        .then(function () { kabar('Link disalin.'); })
+        .then(function () { kabar('Disalin.'); })
         .catch(function () { el.select(); kabar('Tekan lama lalu pilih Salin.'); });
     });
   });
+  // Pesan flash dari server (halaman partner).
+  var fp = document.body.getAttribute('data-flash-pesan');
+  if (fp) kabar(fp);
   var cetak = document.getElementById('nota-cetak');
   if (cetak) cetak.addEventListener('click', function () { window.print(); });
 })();

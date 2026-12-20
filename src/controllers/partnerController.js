@@ -21,7 +21,8 @@ function tautan(req, p) {
   const base = urlAplikasi(req);
   return {
     referral: base ? `${base}/r/${p.kode}` : `/r/${p.kode}`,
-    laporan: base ? `${base}/partner/${p.token}` : `/partner/${p.token}`,
+    aktivasi: base ? `${base}/partner/${p.token}` : `/partner/${p.token}`,
+    masuk: base ? `${base}/partner/masuk` : '/partner/masuk',
   };
 }
 
@@ -34,7 +35,10 @@ exports.index = async (req, res) => {
       ...p, link,
       periode: p.periode.map((r) => ({ ...r, nama: namaBulan(r.periode) })),
       belumCair: p.total_hak - p.sudah_cair,
-      waLink: wa.link(p.no_wa, `Halo ${p.nama}, ini link referral TokoAI kamu:\n${link.referral}\n\nRekap toko & komisimu bisa dilihat di:\n${link.laporan}\n\nLink rekap ini khusus untukmu, jangan dibagikan ke orang lain ya.`),
+      sudahAktivasi: Boolean(p.password_hash),
+      waLink: wa.link(p.no_wa, p.password_hash
+        ? `Halo ${p.nama}, ini link referral TokoAI kamu:\n${link.referral}\n\nDashboard partner (rekap komisi & materi promosi):\n${link.masuk}`
+        : `Halo ${p.nama}, selamat bergabung jadi Partner TokoAI 🙌\n\nBuka link ini untuk membuat password dashboard partner kamu (rekap komisi & materi promosi):\n${link.aktivasi}\n\nLink ini khusus untukmu dan hanya bisa dipakai sekali, jangan dibagikan ya.\n\nLink referral kamu untuk diajak ke calon pengguna:\n${link.referral}`),
     };
   });
   res.render('admin/partner', {
@@ -79,23 +83,112 @@ exports.cairkan = async (req, res) => {
 exports.gantiLink = async (req, res) => {
   const p = await partnerService.gantiToken(Number(req.params.id));
   if (!p) req.flash('error', 'Partner tidak ditemukan.');
-  else req.flash('ok', `Link rekap ${p.nama} sudah diganti. Link lama tidak bisa dibuka lagi. Kirim link yang baru ke ${p.nama}.`);
+  else req.flash('ok', `Akses ${p.nama} direset. Password lama dan link lama tidak berlaku. Kirim link aktivasi yang baru ke ${p.nama}.`);
   res.redirect('/admin/partner');
 };
 
-// ---------- Laporan untuk partner (publik, lewat token rahasia) ----------
-exports.laporan = async (req, res, next) => {
+// ---------- Dashboard partner ----------
+const bcryptMin = 8;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const materiCfg = require('../config/materi');
+const paketCfg = require('../config/paket');
+
+function simpanSesiPartner(req, p) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+      if (err) return reject(err);
+      req.session.partner = { id: p.id, nama: p.nama, email: p.email };
+      req.session.save((e) => (e ? reject(e) : resolve()));
+    });
+  });
+}
+
+const waAdmin = (teks) => wa.link(paketCfg.waAdmin, teks);
+
+exports.wajibPartner = (req, res, next) => {
+  if (!req.session.partner) return res.redirect('/partner/masuk');
+  next();
+};
+
+// Link aktivasi (sekali pakai): partner membuat email & password.
+exports.showAktivasi = async (req, res) => {
   const p = await partnerService.byToken(req.params.token);
-  if (!p) return next(createError(404, 'Halaman tidak ditemukan.'));
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  if (!p || p.password_hash) {
+    return res.status(p ? 200 : 404).render('partner/aktivasi', { title: 'Aktivasi partner', valid: false, sudah: Boolean(p), errors: [], old: {} });
+  }
+  res.render('partner/aktivasi', { title: 'Aktivasi partner', valid: true, partner: p, token: req.params.token, errors: [], old: { email: p.email || '' } });
+};
+
+exports.aktivasi = async (req, res) => {
+  const p = await partnerService.byToken(req.params.token);
+  if (!p || p.password_hash) return res.redirect('/partner/' + req.params.token);
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 160);
+  const password = String(req.body.password || '');
+  const errors = [];
+  if (!EMAIL_RE.test(email)) errors.push('Format email tidak valid.');
+  if (password.length < bcryptMin) errors.push('Password minimal 8 karakter.');
+  if (password !== String(req.body.konfirmasi || '')) errors.push('Ulangi password belum sama.');
+  const tampil = (status, errs) => res.status(status).render('partner/aktivasi', {
+    title: 'Aktivasi partner', valid: true, partner: p, token: req.params.token, errors: errs, old: { email },
+  });
+  if (errors.length) return tampil(422, errors);
+  try {
+    const hasil = await partnerService.aktivasi(req.params.token, email, password);
+    if (!hasil) return res.redirect('/partner/' + req.params.token);
+    await simpanSesiPartner(req, hasil);
+    req.flash('ok', `Selamat datang, ${hasil.nama}! Mulai dengan membagikan link referralmu.`);
+    res.redirect('/partner');
+  } catch (err) {
+    if (err.status === 409) return tampil(409, [err.message]);
+    throw err;
+  }
+};
+
+exports.showMasuk = (req, res) => {
+  if (req.session.partner) return res.redirect('/partner');
+  res.render('partner/masuk', { title: 'Masuk partner', error: null, email: '', waAdmin: waAdmin('Halo admin TokoAI, saya partner dan lupa password dashboard partner.') });
+};
+
+exports.masuk = async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  const p = email && password ? await partnerService.login(email, password) : null;
+  if (!p) {
+    return res.status(401).render('partner/masuk', {
+      title: 'Masuk partner', error: 'Email atau password salah.', email,
+      waAdmin: waAdmin('Halo admin TokoAI, saya partner dan lupa password dashboard partner.'),
+    });
+  }
+  await simpanSesiPartner(req, p);
+  res.redirect('/partner');
+};
+
+exports.keluar = (req, res, next) => {
+  req.session.destroy((err) => {
+    if (err) return next(err);
+    res.clearCookie('tokoai.sid');
+    res.redirect('/partner/masuk');
+  });
+};
+
+async function dataPartner(req) {
+  const p = await partnerService.byId(req.session.partner.id);
+  if (!p) return null;
+  return { p, link: tautan(req, p).referral };
+}
+
+exports.dashboard = async (req, res, next) => {
+  const d = await dataPartner(req);
+  if (!d) { delete req.session.partner; return res.redirect('/partner/masuk'); }
+  const { p, link } = d;
   const [toko, periode] = await Promise.all([partnerService.tokoPartner(p.id), partnerService.rekap(p.id)]);
   const totalHak = periode.reduce((a, r) => a + r.total, 0);
   const sudahCair = periode.reduce((a, r) => a + (r.dicairkan || 0), 0);
-  res.set('X-Robots-Tag', 'noindex, nofollow');
   res.set('Cache-Control', 'no-store');
-  res.render('partner-laporan', {
-    title: 'Rekap partner',
-    partner: p,
-    link: tautan(req, p).referral,
+  res.render('partner/dashboard', {
+    title: 'Dashboard partner', tab: 'ringkasan', partner: p, link,
+    waBagikan: `https://wa.me/?text=${encodeURIComponent(materiCfg.pesan[0].teks.replace(/\{link\}/g, link))}`,
     toko: toko.map((t) => ({ ...t, status: statusToko(t) })),
     periode: periode.map((r) => ({ ...r, nama: namaBulan(r.periode) })),
     ringkas: {
@@ -103,5 +196,24 @@ exports.laporan = async (req, res, next) => {
       berlangganan: toko.filter((t) => statusToko(t).kelas === 'aktif').length,
       totalHak, sudahCair, belumCair: totalHak - sudahCair,
     },
+  });
+};
+
+exports.materi = async (req, res) => {
+  const d = await dataPartner(req);
+  if (!d) { delete req.session.partner; return res.redirect('/partner/masuk'); }
+  const { p, link } = d;
+  const hariIni = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+  const isi = (t) => String(t || '').replace(/\{link\}/g, link);
+  res.set('Cache-Control', 'no-store');
+  res.render('partner/materi', {
+    title: 'Materi promosi', tab: 'materi', partner: p, link,
+    materi: materiCfg.materi
+      .filter((m) => !m.berlakuSampai || m.berlakuSampai >= hariIni)
+      .map((m, i) => ({ ...m, id: 'm' + i, caption: isi(m.caption) })),
+    pesan: materiCfg.pesan.map((m, i) => {
+      const teks = isi(m.teks);
+      return { ...m, id: 'p' + i, teks, wa: `https://wa.me/?text=${encodeURIComponent(teks)}` };
+    }),
   });
 };
