@@ -1,4 +1,4 @@
-// Verifikasi email pemilik akun (lunak: akun tetap bisa dipakai sebelum terverifikasi).
+// Verifikasi email pemilik akun. Kalau wajib (SMTP aktif), akun belum bisa dipakai sebelum terverifikasi.
 const crypto = require('crypto');
 const { query, withTransaction } = require('../config/db');
 const emailService = require('./emailService');
@@ -10,6 +10,23 @@ const MAKS_KIRIM_PER_JAM = 3;
 const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const formatValid = (t) => /^[a-f0-9]{64}$/.test(String(t || ''));
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const cfgPaket = require('../config/paket');
+// Wajib hanya kalau email benar-benar bisa dikirim; tanpa SMTP tidak ada yang bisa verifikasi.
+const wajib = () => cfgPaket.wajibVerifikasiEmail && emailService.isEnabled();
+
+// Kirim ulang dari halaman publik (belum login). Respons selalu sama supaya tidak membocorkan email terdaftar.
+async function kirimUlangPublik(req, email) {
+  const { rows: [u] } = await query('SELECT id, nama, email FROM users WHERE email = $1 AND email_terverifikasi_at IS NULL', [email]);
+  if (!u) return { terkirim: false, alasan: 'tidak-ada' };
+  return kirim(req, u);
+}
+
+async function verifikasiManual(userId) {
+  const { rows } = await query(
+    'UPDATE users SET email_terverifikasi_at = COALESCE(email_terverifikasi_at, now()) WHERE id = $1 RETURNING email', [userId]);
+  return rows[0] || null;
+}
 
 async function sudahTerverifikasi(userId) {
   const { rows: [u] } = await query('SELECT email_terverifikasi_at FROM users WHERE id = $1', [userId]);
@@ -79,4 +96,4 @@ async function verifikasi(token) {
   });
 }
 
-module.exports = { kirim, verifikasi, buatToken, sudahTerverifikasi, JAM_BERLAKU };
+module.exports = { wajib, kirimUlangPublik, verifikasiManual, kirim, verifikasi, buatToken, sudahTerverifikasi, JAM_BERLAKU };

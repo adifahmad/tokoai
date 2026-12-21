@@ -78,3 +78,12 @@ exports.linkReset = async (req, res) => {
   };
   res.redirect('/admin');
 };
+
+// Verifikasi email manual, untuk pemilik toko yang tidak menerima email verifikasi.
+exports.verifikasiManual = async (req, res) => {
+  const { rows: [t] } = await require('../config/db').query('SELECT user_id, nama FROM toko WHERE id = $1', [Number(req.params.id)]);
+  if (!t) { req.flash('error', 'Toko tidak ditemukan.'); return res.redirect('/admin'); }
+  const u = await require('../services/verifikasiEmailService').verifikasiManual(t.user_id);
+  req.flash('ok', `Email ${u.email} (${t.nama}) ditandai terverifikasi. Pemiliknya sekarang bisa masuk.`);
+  res.redirect('/admin');
+};

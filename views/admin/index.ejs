@@ -30,7 +30,13 @@
         <% daftar.forEach(function (t) { %>
           <tr>
             <td class="row-head" data-label=""><%= t.nama %><div class="hint">ID <%= t.id %><%= t.kota ? ', ' + t.kota : '' %><%= t.partner_kode ? ', via ' + t.partner_kode : '' %></div></td>
-            <td data-label="Pemilik"><%= t.pemilik %><div class="hint"><%= t.email %> <%= t.email_terverifikasi_at ? '· terverifikasi' : '· belum verifikasi' %></div></td>
+            <td data-label="Pemilik"><%= t.pemilik %><div class="hint"><%= t.email %> <%= t.email_terverifikasi_at ? '· terverifikasi' : '· belum verifikasi' %></div>
+              <% if (!t.email_terverifikasi_at) { %>
+                <form method="post" action="/admin/toko/<%= t.id %>/verifikasi" data-konfirmasi="Tandai email <%= t.email %> sudah terverifikasi? Lakukan hanya kalau kamu yakin email ini milik pemilik toko.">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="link-btn" type="submit">Verifikasi manual</button>
+                </form>
+              <% } %></td>
             <td class="mono" data-label="Produk"><%= t.produk %></td>
             <td class="mono" data-label="Pesanan"><%= t.pesanan %></td>
             <td class="mono" data-label="AI hari ini"><%= t.chat_hari_ini %></td>

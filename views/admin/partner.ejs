@@ -43,7 +43,7 @@
 
       <% if (p.status === 'menunggu') { %>
         <div class="partner-pendaftar">
-          <b>Pendaftar baru, menunggu persetujuan</b>
+          <b><%= (p.email_verif_at || !wajibVerif) ? 'Pendaftar baru, menunggu persetujuan' : 'Pendaftar baru, email BELUM diverifikasi' %></b>
           <p><%= p.email %><%= p.no_wa ? ', WA ' + p.no_wa : '' %>, daftar <%= fmt.tanggal(p.created_at) %>, setuju perjanjian <%= p.setuju_at ? fmt.tanggal(p.setuju_at) : '-' %>.<br>
             Jaringan: <%= p.jaringan || '-' %></p>
           <div class="partner-aksi">

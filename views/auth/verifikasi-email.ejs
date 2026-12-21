@@ -4,11 +4,11 @@
     <div class="auth-form">
       <% if (berhasil) { %>
         <h2>Email terverifikasi</h2>
-        <p class="lead"><b><%= email %></b> sudah terverifikasi. Kalau suatu saat lupa password, link pemulihan akan dikirim ke email ini.</p>
+        <p class="lead"><b><%= email %></b> sudah terverifikasi. Sekarang kamu bisa masuk dan mulai memakai TokoAI.</p>
         <a class="btn btn-primary" href="<%= sudahMasuk ? '/' : '/login' %>"><%= sudahMasuk ? 'Buka TokoAI' : 'Masuk ke tokomu' %></a>
       <% } else { %>
         <h2>Link sudah tidak berlaku</h2>
-        <p class="lead">Link verifikasi hanya bisa dipakai sekali dan berlaku 24 jam. Masuk ke TokoAI, lalu klik "Kirim link verifikasi" di bagian atas halaman untuk mendapat link baru.</p>
+        <p class="lead">Link verifikasi hanya bisa dipakai sekali dan berlaku 24 jam. Coba masuk ke TokoAI, lalu tekan "Kirim ulang link verifikasi" untuk mendapat link baru.</p>
         <a class="btn btn-primary" href="<%= sudahMasuk ? '/' : '/login' %>"><%= sudahMasuk ? 'Buka TokoAI' : 'Masuk ke tokomu' %></a>
       <% } %>
     </div>

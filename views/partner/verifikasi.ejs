@@ -1,0 +1,16 @@
+<%- include('../partials/auth-head') %>
+  <%- include('_story') %>
+  <main class="auth-panel">
+    <div class="auth-form">
+      <% if (berhasil) { %>
+        <h2>Email terverifikasi ✅</h2>
+        <p class="lead"><%= aktif ? 'Akun partnermu sudah aktif. Silakan masuk ke dashboard partner.' : 'Terima kasih! Pendaftaranmu sekarang ditinjau admin, biasanya dalam 1×24 jam. Kami kabari lewat email setelah disetujui.' %></p>
+        <a class="btn btn-primary" href="/partner/masuk">Ke halaman masuk partner</a>
+      <% } else { %>
+        <h2>Link sudah tidak berlaku</h2>
+        <p class="lead">Link verifikasi hanya bisa dipakai sekali. Kalau emailmu belum terverifikasi, coba masuk lalu kirim ulang link-nya.</p>
+        <a class="btn btn-primary" href="/partner/masuk">Ke halaman masuk partner</a>
+      <% } %>
+    </div>
+  </main>
+</body></html>

@@ -70,6 +70,8 @@ module.exports = function (pool) {
   });
   router.get('/partner/daftar', h(partnerCtl.showDaftar));
   router.post('/partner/daftar', partnerDaftarLimiter, h(partnerCtl.daftar));
+  router.get('/partner/verifikasi/:token([a-f0-9]{32})', notaLimiter, h(partnerCtl.verifikasi));
+  router.post('/partner/verifikasi/kirim-ulang', partnerDaftarLimiter, h(partnerCtl.kirimUlangVerifikasi));
   router.get('/partner/masuk', partnerCtl.showMasuk);
   router.post('/partner/masuk', partnerLoginLimiter, h(partnerCtl.masuk));
   router.post('/partner/keluar', partnerCtl.keluar);
@@ -93,6 +95,8 @@ module.exports = function (pool) {
   });
   var resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
   router.get('/verifikasi-email/:token([a-f0-9]{64})', resetLimiter, h(auth.verifikasiEmail));
+  var kirimUlangPublikLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 6, standardHeaders: 'draft-7', legacyHeaders: false });
+  router.post('/verifikasi-email/kirim-ulang-publik', kirimUlangPublikLimiter, h(auth.kirimUlangPublik));
   router.get('/lupa-password', guestOnly, auth.showLupa);
   router.post('/lupa-password', guestOnly, lupaLimiter, h(auth.lupa));
   router.get('/reset-password/:token([a-f0-9]{64})', resetLimiter, h(auth.showReset));

@@ -9,6 +9,7 @@ var analitik = require('../src/controllers/analitikController');
 var pengaturan = require('../src/controllers/pengaturanController');
 var chat = require('../src/controllers/chatController');
 var admin = require('../src/controllers/adminController');
+var verifikasiService = require('../src/services/verifikasiEmailService');
 var partnerAdmin = require('../src/controllers/partnerController');
 var bayarAdmin = require('../src/controllers/bayarController');
 var auth = require('../src/controllers/authController');
@@ -36,6 +37,11 @@ module.exports = function (pool) {
     res.locals.toko = rows[0];
     res.locals.paket = req.paket;
     res.locals.isAdmin = paketService.isAdmin(req.session.user);
+    // Sesi lama dari akun yang belum verifikasi: tahan di halaman "Verifikasi emailmu dulu" (admin dikecualikan).
+    if (!rows[0].email_terverifikasi_at && verifikasiService.wajib() && !res.locals.isAdmin) {
+      if (req.path.startsWith('/api/')) return res.status(403).json({ error: 'Verifikasi emailmu dulu.' });
+      return res.status(403).render('auth/cek-email', { title: 'Verifikasi email', email: req.session.user.email, baruDaftar: false, pesan: null });
+    }
     // Pita pengingat verifikasi hanya muncul kalau pengiriman email aktif.
     res.locals.emailBelumVerif = !rows[0].email_terverifikasi_at && emailService.isEnabled();
     res.locals.currentPath = req.path;
@@ -121,6 +127,7 @@ module.exports = function (pool) {
   router.post('/admin/toko/:id(\\d+)/premium', admin.wajibAdmin, h(admin.aktifkan));
   router.post('/admin/toko/:id(\\d+)/cabut', admin.wajibAdmin, h(admin.cabut));
   router.post('/admin/toko/:id(\\d+)/reset-password', admin.wajibAdmin, h(admin.linkReset));
+  router.post('/admin/toko/:id(\\d+)/verifikasi', admin.wajibAdmin, h(admin.verifikasiManual));
   router.get('/admin/bayar', admin.wajibAdmin, h(bayarAdmin.index));
   router.get('/admin/bayar/:id(\\d+)/bukti', admin.wajibAdmin, h(bayarAdmin.bukti));
   router.post('/admin/bayar/:id(\\d+)/konfirmasi', admin.wajibAdmin, h(bayarAdmin.konfirmasi));

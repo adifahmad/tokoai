@@ -1,0 +1,23 @@
+<%- include('../partials/auth-head') %>
+  <%- include('../partials/auth-story') %>
+  <main class="auth-panel">
+    <div class="auth-form">
+      <h2><%= baruDaftar ? 'Satu langkah lagi: cek emailmu' : 'Verifikasi emailmu dulu' %></h2>
+      <p class="lead">
+        <% if (baruDaftar) { %>Akun tokomu sudah dibuat. Kami kirim link verifikasi ke <b><%= email %></b>. Klik link itu, lalu masuk dengan email dan password yang tadi kamu buat.
+        <% } else { %>Akun ini belum diverifikasi. Klik link yang kami kirim ke <b><%= email %></b>, lalu masuk lagi.<% } %>
+      </p>
+      <% if (pesan) { %><div class="form-ok" role="status"><%= pesan %></div><% } %>
+      <ul class="cek-email-tips">
+        <li>Link berlaku 24 jam dan hanya bisa dipakai sekali.</li>
+        <li>Belum masuk? Cek folder <b>Spam</b> atau <b>Promosi</b>.</li>
+      </ul>
+      <form method="post" action="/verifikasi-email/kirim-ulang-publik">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="email" value="<%= email %>">
+        <button class="btn" type="submit">Kirim ulang link verifikasi</button>
+      </form>
+      <p class="auth-switch">Sudah klik link-nya? <a href="/login">Masuk</a></p>
+    </div>
+  </main>
+</body></html>

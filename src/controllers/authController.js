@@ -33,6 +33,9 @@ exports.login = async (req, res) => {
   if (!user) {
     return res.status(401).render('auth/login', { title: 'Masuk', error: 'Email atau password salah.', email, info: null });
   }
+  if (!user.terverifikasi && verifikasiService.wajib()) {
+    return res.status(403).render('auth/cek-email', { title: 'Verifikasi email', email: user.email, baruDaftar: false, pesan: null });
+  }
   await simpanSesi(req, user);
   res.redirect('/');
 };
@@ -63,9 +66,13 @@ exports.register = async (req, res) => {
 
   try {
     const user = await authService.register({ nama: old.nama, namaToko: old.namaToko, email: old.email, password, partnerId: partner ? partner.id : null });
+    const kirim = await verifikasiService.kirim(req, user).catch((err) => { console.error('[verifikasi-email]', err.message); return { terkirim: false, alasan: 'gagal' }; });
+    if (verifikasiService.wajib()) {
+      // Belum masuk otomatis: akun baru bisa dipakai setelah email diverifikasi.
+      const pesan = kirim.terkirim ? null : 'Email verifikasi belum terkirim. Tekan "Kirim ulang link" di bawah, atau hubungi admin.';
+      return res.render('auth/cek-email', { title: 'Cek emailmu', email: user.email, baruDaftar: true, pesan });
+    }
     await simpanSesi(req, user);
-    // Email verifikasi dikirim di latar; gagal kirim tidak menggagalkan pendaftaran.
-    await verifikasiService.kirim(req, user).catch((err) => console.error('[verifikasi-email]', err.message));
     req.flash('ok', `Selamat datang! Toko "${user.namaToko}" sudah siap. Mulai dengan menambah produk.`);
     res.redirect('/produk');
   } catch (err) {
@@ -160,6 +167,18 @@ exports.verifikasiEmail = async (req, res) => {
     title: 'Verifikasi email', berhasil: Boolean(hasil), email: hasil ? hasil.email : '',
     sudahMasuk: Boolean(req.session.user),
   });
+};
+
+// Kirim ulang link verifikasi tanpa login (dari halaman "Cek emailmu").
+exports.kirimUlangPublik = async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 160);
+  const hasil = EMAIL_RE.test(email) ? await verifikasiService.kirimUlangPublik(req, email) : { alasan: 'tidak-ada' };
+  const pesan = hasil.alasan === 'batas'
+    ? 'Sudah 3 kali dikirim dalam satu jam terakhir. Cek folder Spam, atau coba lagi nanti.'
+    : hasil.alasan === 'gagal' || hasil.alasan === 'app-url'
+      ? 'Email gagal dikirim. Coba lagi sebentar, atau hubungi admin.'
+      : 'Kalau email ini terdaftar dan belum terverifikasi, link baru sudah dikirim. Cek kotak masuk dan folder Spam.';
+  res.render('auth/cek-email', { title: 'Cek emailmu', email, baruDaftar: false, pesan });
 };
 
 exports.kirimUlangVerifikasi = async (req, res) => {

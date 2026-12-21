@@ -38,6 +38,8 @@ module.exports = {
   ],
   // Nomor WhatsApp admin untuk konfirmasi pembayaran, format internasional tanpa +, mis. 6281234567890
   waAdmin: (process.env.WA_ADMIN || '').replace(/\D/g, ''),
+  // Wajib verifikasi email sebelum bisa masuk (toko & partner). Hanya berlaku kalau SMTP aktif.
+  wajibVerifikasiEmail: process.env.WAJIB_VERIFIKASI_EMAIL !== 'false',
   // Program partner (skema Perintis). Angka untuk partner baru; partner lama memakai angka saat ia didaftarkan.
   partner: {
     bonusAwal: angka(process.env.PARTNER_BONUS_AWAL, 15000),

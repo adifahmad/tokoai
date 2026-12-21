@@ -1,7 +1,23 @@
 <%- include('../partials/auth-head') %>
   <%- include('_story') %>
   <main class="auth-panel">
-    <% if (selesai) { %>
+    <% if (selesai === 'verifikasi') { %>
+      <div class="auth-form">
+        <h2>Cek emailmu dulu</h2>
+        <p class="lead">Kami kirim link verifikasi ke <b><%= old.email %></b>. Klik link itu supaya pendaftaranmu bisa ditinjau admin.</p>
+        <% if (typeof pesan !== 'undefined' && pesan) { %><div class="form-ok" role="status"><%= pesan %></div><% } %>
+        <% if (typeof terkirim !== 'undefined' && !terkirim) { %><div class="form-error" role="alert">Email verifikasi belum terkirim. Tekan tombol di bawah untuk mencoba lagi.</div><% } %>
+        <ul class="cek-email-tips">
+          <li>Belum masuk? Cek folder <b>Spam</b> atau <b>Promosi</b>.</li>
+          <li>Setelah terverifikasi, admin meninjau pendaftaranmu (biasanya 1×24 jam) dan mengabarimu lewat email.</li>
+        </ul>
+        <form method="post" action="/partner/verifikasi/kirim-ulang">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="email" value="<%= old.email %>">
+          <button class="btn" type="submit">Kirim ulang link verifikasi</button>
+        </form>
+      </div>
+    <% } else if (selesai) { %>
       <div class="auth-form">
         <h2>Pendaftaran terkirim 🙌</h2>
         <p class="lead">Terima kasih! Pendaftaranmu sedang ditinjau admin TokoAI, biasanya dalam 1×24 jam. Setelah disetujui, kamu bisa masuk ke dashboard partner dengan email dan password yang tadi kamu buat.</p>

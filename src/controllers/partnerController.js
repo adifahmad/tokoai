@@ -44,10 +44,10 @@ exports.index = async (req, res) => {
   });
   res.render('admin/partner', {
     title: 'Partner', section: 'admin', sub: 'partner', daftar: rows, pembayaran, jumlahMenunggu,
-    skema: paketService.cfg.partner,
+    skema: paketService.cfg.partner, wajibVerif: wajibVerif(),
     ringkas: {
       partner: rows.filter((p) => p.aktif).length,
-      pendaftar: rows.filter((p) => p.status === 'menunggu').length,
+      pendaftar: rows.filter((p) => p.status === 'menunggu' && (p.email_verif_at || !wajibVerif())).length,
       toko: rows.reduce((a, p) => a + p.toko_total, 0),
       belumCair: rows.reduce((a, p) => a + p.belumCair, 0),
     },
@@ -167,6 +167,35 @@ exports.aktivasi = async (req, res) => {
   }
 };
 
+const wajibVerif = () => paketCfg.wajibVerifikasiEmail && emailService.isEnabled();
+
+async function kirimVerifikasiPartner(req, p) {
+  const base = urlAplikasi(req);
+  if (!emailService.isEnabled() || !base) return false;
+  const link = `${base}/partner/verifikasi/${p.token}`;
+  try {
+    await emailService.kirim({
+      ke: p.email,
+      judul: 'Verifikasi email pendaftaran Partner TokoAI',
+      teks: `Halo ${p.nama},\n\nKlik link ini untuk memverifikasi email pendaftaran Partner TokoAI-mu:\n${link}\n\nSetelah terverifikasi, pendaftaranmu ditinjau admin (biasanya 1x24 jam).\nKalau kamu tidak merasa mendaftar, abaikan email ini.\n\nTokoAI`,
+    });
+    return true;
+  } catch (err) {
+    console.error('[partner] gagal kirim verifikasi:', err.message);
+    return false;
+  }
+}
+
+function kabariAdmin(req, p, jaringan) {
+  if (!emailService.isEnabled() || !paketCfg.emailAdmin.length) return;
+  const base = urlAplikasi(req) || '';
+  emailService.kirim({
+    ke: paketCfg.emailAdmin.join(','),
+    judul: `Pendaftar partner baru: ${p.nama}`,
+    teks: `${p.nama} (${p.email}) mendaftar sebagai partner.\nJaringan: ${jaringan || '-'}\n\nTinjau di ${base}/admin/partner`,
+  }).catch((err) => console.error('[partner] gagal kirim email ke admin:', err.message));
+}
+
 // Pendaftaran partner mandiri (publik).
 async function infoDaftar() {
   const terisi = await partnerService.jumlahPerintis();
@@ -194,19 +223,32 @@ exports.daftar = async (req, res) => {
   if (errors.length) return tampil(422, errors);
   try {
     const p = await partnerService.daftarMandiri({ ...old, password });
-    if (emailService.isEnabled() && paketCfg.emailAdmin.length) {
-      const base = urlAplikasi(req) || '';
-      emailService.kirim({
-        ke: paketCfg.emailAdmin.join(','),
-        judul: `Pendaftar partner baru: ${p.nama}`,
-        teks: `${p.nama} (${p.email}) mendaftar sebagai partner.\nJaringan: ${old.jaringan}\n\nTinjau di ${base}/admin/partner`,
-      }).catch((err) => console.error('[partner] gagal kirim email ke admin:', err.message));
+    if (wajibVerif()) {
+      const terkirim = await kirimVerifikasiPartner(req, p);
+      return res.render('partner/daftar', { title: 'Daftar partner', errors: [], old: { email: p.email }, info: await infoDaftar(), selesai: 'verifikasi', terkirim });
     }
+    kabariAdmin(req, p, old.jaringan);
     res.render('partner/daftar', { title: 'Daftar partner', errors: [], old: {}, info: await infoDaftar(), selesai: true });
   } catch (err) {
     if (err.status === 409) return tampil(409, [err.message]);
     throw err;
   }
+};
+
+exports.verifikasi = async (req, res) => {
+  const p = await partnerService.verifikasiEmail(req.params.token);
+  if (p) kabariAdmin(req, p, p.jaringan);
+  res.status(p ? 200 : 410).render('partner/verifikasi', { title: 'Verifikasi email partner', berhasil: Boolean(p), aktif: Boolean(p && p.status === 'aktif') });
+};
+
+exports.kirimUlangVerifikasi = async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase().slice(0, 160);
+  const p = EMAIL_RE.test(email) ? await partnerService.belumVerifByEmail(email) : null;
+  if (p) await kirimVerifikasiPartner(req, p);
+  res.render('partner/daftar', {
+    title: 'Daftar partner', errors: [], old: { email }, info: await infoDaftar(), selesai: 'verifikasi', terkirim: true,
+    pesan: 'Kalau email ini terdaftar dan belum terverifikasi, link baru sudah dikirim. Cek kotak masuk dan folder Spam.',
+  });
 };
 
 exports.showMasuk = (req, res) => {
@@ -218,6 +260,12 @@ exports.masuk = async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   const p = email && password ? await partnerService.login(email, password) : null;
+  if (p && !p.terverifikasi && wajibVerif()) {
+    return res.status(403).render('partner/daftar', {
+      title: 'Daftar partner', errors: [], old: { email: p.email }, info: await infoDaftar(), selesai: 'verifikasi', terkirim: true,
+      pesan: 'Email ini belum diverifikasi. Klik link di email kami, atau kirim ulang link di bawah.',
+    });
+  }
   if (p && p.status !== 'aktif') {
     return res.status(403).render('partner/masuk', {
       title: 'Masuk partner', email,

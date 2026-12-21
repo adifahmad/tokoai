@@ -44,7 +44,7 @@ async function register({ nama, email, password, namaToko, partnerId = null }) {
 
 async function login(email, password) {
   const { rows } = await query(
-    `SELECT u.id, u.nama, u.email, u.password_hash, t.id AS toko_id, t.nama AS nama_toko
+    `SELECT u.id, u.nama, u.email, u.password_hash, u.email_terverifikasi_at, t.id AS toko_id, t.nama AS nama_toko
        FROM users u JOIN toko t ON t.user_id = u.id
       WHERE u.email = $1`,
     [email]
@@ -54,7 +54,7 @@ async function login(email, password) {
   const hash = user ? user.password_hash : '$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinval';
   const cocok = await bcrypt.compare(password, hash);
   if (!user || !cocok) return null;
-  return { id: user.id, nama: user.nama, email: user.email, tokoId: user.toko_id, namaToko: user.nama_toko };
+  return { id: user.id, nama: user.nama, email: user.email, tokoId: user.toko_id, namaToko: user.nama_toko, terverifikasi: Boolean(user.email_terverifikasi_at) };
 }
 
 module.exports = { register, login };

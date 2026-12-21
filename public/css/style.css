@@ -1019,3 +1019,5 @@ body.partner-page { display: block; height: auto; min-height: 100vh; overflow: a
 .auth-form textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--border-mid); border-radius: 12px; font: 14px/1.5 'Plus Jakarta Sans', sans-serif; resize: vertical; }
 .partner-pendaftar { background: var(--marigold-pale); border-radius: 12px; padding: 12px 14px; margin-top: 12px; font-size: 13.5px; }
 .partner-pendaftar p { margin: 4px 0 10px; }
+
+.cek-email-tips { margin: 4px 0 18px; padding-left: 18px; font-size: 13.5px; line-height: 1.7; color: var(--text-muted); }

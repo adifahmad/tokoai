@@ -161,7 +161,7 @@ async function aktivasi(token, email, password) {
   const hash = await bcrypt.hash(password, 12);
   try {
     const { rows } = await query(
-      `UPDATE partner SET email = $2, password_hash = $3, aktivasi_at = now(),
+      `UPDATE partner SET email = $2, password_hash = $3, aktivasi_at = now(), email_verif_at = COALESCE(email_verif_at, now()),
                           token = replace(gen_random_uuid()::text, '-', '')
         WHERE token = $1 AND password_hash IS NULL RETURNING id, nama, email`,
       [token, email, hash]
@@ -180,7 +180,7 @@ async function daftarMandiri({ nama, email, password, noWa, jaringan }) {
     try {
       const { rows } = await query(
         `INSERT INTO partner (kode, nama, no_wa, email, password_hash, jaringan, status, aktif, setuju_at, bonus_awal, persen_komisi)
-         VALUES ($1, $2, $3, $4, $5, $6, 'menunggu', false, now(), $7, $8) RETURNING id, nama, email`,
+         VALUES ($1, $2, $3, $4, $5, $6, 'menunggu', false, now(), $7, $8) RETURNING id, nama, email, token`,
         [kodeAcak(), nama, noWa || null, email, hash, jaringan || null, cfg.partner.bonusAwal, cfg.partner.persenKomisi]
       );
       return rows[0];
@@ -207,13 +207,30 @@ async function jumlahPerintis() {
   return rows[0].n;
 }
 
+// Verifikasi email pendaftar lewat link (token partner), lalu token diganti supaya link sekali pakai.
+async function verifikasiEmail(token) {
+  const { rows } = await query(
+    `UPDATE partner SET email_verif_at = now(), token = replace(gen_random_uuid()::text, '-', '')
+      WHERE token = $1 AND email_verif_at IS NULL AND email IS NOT NULL
+      RETURNING id, nama, email, jaringan, status`,
+    [token]
+  );
+  return rows[0] || null;
+}
+
+async function belumVerifByEmail(email) {
+  const { rows } = await query(
+    'SELECT id, nama, email, token FROM partner WHERE lower(email) = lower($1) AND email_verif_at IS NULL', [email]);
+  return rows[0] || null;
+}
+
 const HASH_PALSU = '$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinval';
 async function login(email, password) {
-  const { rows } = await query('SELECT id, nama, email, password_hash, status FROM partner WHERE lower(email) = lower($1)', [email]);
+  const { rows } = await query('SELECT id, nama, email, password_hash, status, email_verif_at FROM partner WHERE lower(email) = lower($1)', [email]);
   const p = rows[0];
   // Selalu jalankan bcrypt agar waktu respons tidak membocorkan apakah email terdaftar.
   const cocok = await bcrypt.compare(password, (p && p.password_hash) || HASH_PALSU);
-  return p && p.password_hash && cocok ? { id: p.id, nama: p.nama, email: p.email, status: p.status } : null;
+  return p && p.password_hash && cocok ? { id: p.id, nama: p.nama, email: p.email, status: p.status, terverifikasi: Boolean(p.email_verif_at) } : null;
 }
 
 async function byToken(token) {
@@ -227,5 +244,5 @@ async function byId(id) {
 }
 
 module.exports = {
-  normalKode, cariAktif, buat, setAktif, catatPembayaran, rekap, daftar, tokoPartner, pembayaranTerbaru, cairkan, gantiToken, aktivasi, login, byToken, byId, daftarMandiri, putuskan, jumlahPerintis,
+  normalKode, cariAktif, buat, setAktif, catatPembayaran, rekap, daftar, tokoPartner, pembayaranTerbaru, cairkan, gantiToken, aktivasi, login, byToken, byId, daftarMandiri, putuskan, jumlahPerintis, verifikasiEmail, belumVerifByEmail,
 };
