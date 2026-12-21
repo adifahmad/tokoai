@@ -103,7 +103,8 @@ async function daftar() {
             (SELECT COALESCE(SUM(jumlah), 0) FROM pencairan_komisi c WHERE c.partner_id = p.id)::int AS sudah_cair,
             (SELECT COALESCE(SUM(bonus + komisi), 0) FROM pembayaran_langganan b
               WHERE b.partner_id = p.id AND ${periodeWIB('b.dibayar_at')} = ${periodeSekarang})::int AS bulan_ini
-       FROM partner p ORDER BY p.created_at DESC`
+       FROM partner p WHERE p.status <> 'ditolak'
+      ORDER BY (p.status = 'menunggu') DESC, p.created_at DESC`
   );
   return Promise.all(rows.map(async (p) => ({ ...p, periode: await rekap(p.id) })));
 }
@@ -172,13 +173,47 @@ async function aktivasi(token, email, password) {
   }
 }
 
+// Pendaftaran mandiri: status menunggu, kode belum bisa dipakai sampai disetujui admin.
+async function daftarMandiri({ nama, email, password, noWa, jaringan }) {
+  const hash = await bcrypt.hash(password, 12);
+  for (let i = 0; i < 5; i++) {
+    try {
+      const { rows } = await query(
+        `INSERT INTO partner (kode, nama, no_wa, email, password_hash, jaringan, status, aktif, setuju_at, bonus_awal, persen_komisi)
+         VALUES ($1, $2, $3, $4, $5, $6, 'menunggu', false, now(), $7, $8) RETURNING id, nama, email`,
+        [kodeAcak(), nama, noWa || null, email, hash, jaringan || null, cfg.partner.bonusAwal, cfg.partner.persenKomisi]
+      );
+      return rows[0];
+    } catch (err) {
+      if (err.code !== '23505') throw err;
+      if (String(err.constraint || '').includes('email')) {
+        throw Object.assign(new Error('Email ini sudah terdaftar sebagai partner. Silakan masuk.'), { status: 409 });
+      }
+    }
+  }
+  throw new Error('Gagal membuat kode referral unik.');
+}
+
+async function putuskan(id, terima) {
+  const { rows } = await query(
+    `UPDATE partner SET status = $2, aktif = $3 WHERE id = $1 AND status = 'menunggu' RETURNING nama, email, kode`,
+    [id, terima ? 'aktif' : 'ditolak', terima]
+  );
+  return rows[0] || null;
+}
+
+async function jumlahPerintis() {
+  const { rows } = await query(`SELECT COUNT(*)::int AS n FROM partner WHERE status = 'aktif' AND aktif`);
+  return rows[0].n;
+}
+
 const HASH_PALSU = '$2b$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinval';
 async function login(email, password) {
-  const { rows } = await query('SELECT id, nama, email, password_hash FROM partner WHERE lower(email) = lower($1)', [email]);
+  const { rows } = await query('SELECT id, nama, email, password_hash, status FROM partner WHERE lower(email) = lower($1)', [email]);
   const p = rows[0];
   // Selalu jalankan bcrypt agar waktu respons tidak membocorkan apakah email terdaftar.
   const cocok = await bcrypt.compare(password, (p && p.password_hash) || HASH_PALSU);
-  return p && p.password_hash && cocok ? { id: p.id, nama: p.nama, email: p.email } : null;
+  return p && p.password_hash && cocok ? { id: p.id, nama: p.nama, email: p.email, status: p.status } : null;
 }
 
 async function byToken(token) {
@@ -192,5 +227,5 @@ async function byId(id) {
 }
 
 module.exports = {
-  normalKode, cariAktif, buat, setAktif, catatPembayaran, rekap, daftar, tokoPartner, pembayaranTerbaru, cairkan, gantiToken, aktivasi, login, byToken, byId,
+  normalKode, cariAktif, buat, setAktif, catatPembayaran, rekap, daftar, tokoPartner, pembayaranTerbaru, cairkan, gantiToken, aktivasi, login, byToken, byId, daftarMandiri, putuskan, jumlahPerintis,
 };

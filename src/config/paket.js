@@ -44,6 +44,8 @@ module.exports = {
     persenKomisi: angka(process.env.PARTNER_PERSEN_KOMISI, 30),
     // Total bonus awal yang boleh dibayarkan untuk semua partner. 0 = tanpa batas.
     anggaranBonus: angka(process.env.PARTNER_ANGGARAN_BONUS, 500000),
+    // Jumlah partner dengan skema Perintis (informasi di form daftar).
+    kuotaPerintis: angka(process.env.PARTNER_KUOTA_PERINTIS, 20),
   },
   // Email yang boleh membuka halaman admin, dipisah koma.
   emailAdmin: (process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),

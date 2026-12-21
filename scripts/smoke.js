@@ -585,6 +585,43 @@ async function uji(nama, fn) {
       assert.equal(r.status, 422);
     });
 
+    // ---------- Pendaftaran partner mandiri ----------
+    const emailD = 'daftar-partner-' + Date.now() + '@contoh.com';
+    await uji('calon partner daftar sendiri, belum bisa login sebelum disetujui', async () => {
+      const d = klien();
+      const page = await d.req('/partner/daftar');
+      assert.equal(page.status, 200); assert.match(page.text, /perjanjian-partner\.pdf/);
+      const t = await d.token('/partner/daftar');
+      const tanpaSetuju = await d.req('/partner/daftar', { method: 'POST', form: { _csrf: t, nama: 'Dina Partner', email: emailD, password: 'rahasia123', jaringan: 'Grup WA reseller 100 orang' } });
+      assert.equal(tanpaSetuju.status, 422);
+      const ok = await d.req('/partner/daftar', { method: 'POST', form: { _csrf: t, nama: 'Dina Partner', email: emailD, password: 'rahasia123', jaringan: 'Grup WA reseller 100 orang', setuju: '1' } });
+      assert.equal(ok.status, 200); assert.match(ok.text, /Pendaftaran terkirim/);
+      const { rows: [p] } = await pool.query('SELECT status, aktif, setuju_at, kode FROM partner WHERE email = $1', [emailD]);
+      assert.equal(p.status, 'menunggu'); assert.equal(p.aktif, false); assert.ok(p.setuju_at);
+      const t2 = await d.token('/partner/masuk');
+      const masuk = await d.req('/partner/masuk', { method: 'POST', form: { _csrf: t2, email: emailD, password: 'rahasia123' } });
+      assert.equal(masuk.status, 403); assert.match(masuk.text, /menunggu persetujuan/);
+      const kodeBelumAktif = await klien().req('/r/' + p.kode);
+      assert.equal(kodeBelumAktif.status, 302);
+    });
+
+    await uji('admin menerima pendaftar, partner bisa login dan kodenya aktif', async () => {
+      const { rows: [p] } = await pool.query('SELECT id, kode FROM partner WHERE email = $1', [emailD]);
+      assert.match((await a.req('/admin/partner')).text, /Pendaftar baru, menunggu persetujuan/);
+      await a.req(`/admin/partner/${p.id}/putuskan`, { method: 'POST', form: { _csrf: csrf, keputusan: 'terima' } });
+      const { rows: [q] } = await pool.query('SELECT status, aktif FROM partner WHERE id = $1', [p.id]);
+      assert.equal(q.status, 'aktif'); assert.equal(q.aktif, true);
+      const d = klien();
+      const t = await d.token('/partner/masuk');
+      const masuk = await d.req('/partner/masuk', { method: 'POST', form: { _csrf: t, email: emailD, password: 'rahasia123' } });
+      assert.equal(masuk.status, 302); assert.equal(masuk.location, '/partner');
+      const dobel = await klien();
+      const t4 = await dobel.token('/partner/daftar');
+      const sama = await dobel.req('/partner/daftar', { method: 'POST', form: { _csrf: t4, nama: 'X', email: emailD, password: 'rahasia123', jaringan: 'x', setuju: '1' } });
+      assert.equal(sama.status, 409);
+    });
+    await pool.query('DELETE FROM partner WHERE email = $1', [emailD]);
+
     // ---------- Bayar Premium lewat aplikasi ----------
     const emailB = 'smoke-bayar-' + Date.now() + '@contoh.com';
     const pngB = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');

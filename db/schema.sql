@@ -299,3 +299,10 @@ CREATE TABLE IF NOT EXISTS permintaan_bayar (
 CREATE INDEX IF NOT EXISTS idx_permintaan_bayar_status ON permintaan_bayar(status, created_at);
 -- Satu toko hanya boleh punya satu permintaan yang menunggu.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_permintaan_bayar_satu ON permintaan_bayar(toko_id) WHERE status = 'menunggu';
+
+-- ===== Pendaftaran partner (sama dengan db/migrasi-partner-daftar.sql) =====
+-- status: menunggu (baru daftar) | aktif (disetujui) | ditolak
+ALTER TABLE partner ADD COLUMN IF NOT EXISTS status VARCHAR(12) NOT NULL DEFAULT 'aktif';
+ALTER TABLE partner ADD COLUMN IF NOT EXISTS jaringan VARCHAR(300);
+ALTER TABLE partner ADD COLUMN IF NOT EXISTS setuju_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_partner_status ON partner(status);

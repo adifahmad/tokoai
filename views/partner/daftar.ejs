@@ -1,0 +1,42 @@
+<%- include('../partials/auth-head') %>
+  <%- include('_story') %>
+  <main class="auth-panel">
+    <% if (selesai) { %>
+      <div class="auth-form">
+        <h2>Pendaftaran terkirim 🙌</h2>
+        <p class="lead">Terima kasih! Pendaftaranmu sedang ditinjau admin TokoAI, biasanya dalam 1×24 jam. Setelah disetujui, kamu bisa masuk ke dashboard partner dengan email dan password yang tadi kamu buat.</p>
+        <a class="btn btn-primary" href="/partner/masuk">Ke halaman masuk partner</a>
+      </div>
+    <% } else { %>
+      <form class="auth-form" method="post" action="/partner/daftar">
+        <h2>Daftar jadi Partner TokoAI</h2>
+        <p class="lead">Gratis, tanpa biaya apa pun. Bonus <%= fmt.rupiah(info.skema.bonusAwal) %> per toko yang berlangganan + komisi <%= info.skema.persenKomisi %>% tiap bulan.
+          <% if (info.sisa > 0) { %>Sisa kuota Partner Perintis: <b><%= info.sisa %></b> dari <%= info.kuota %>.<% } %></p>
+        <% if (errors.length) { %><div class="form-error" role="alert"><%= errors.join(' ') %></div><% } %>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-row"><label for="nama">Nama lengkap</label>
+          <input id="nama" name="nama" value="<%= old.nama || '' %>" maxlength="120" autocomplete="name" required autofocus></div>
+        <div class="form-row"><label for="email">Email</label>
+          <input id="email" name="email" type="email" value="<%= old.email || '' %>" maxlength="160" autocomplete="email" required>
+          <div class="hint">Dipakai untuk login dan kabar persetujuan.</div></div>
+        <div class="form-row"><label for="password">Password</label>
+          <div class="pw-field">
+            <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+            <button class="pw-toggle" type="button" data-toggle-pw="password" aria-label="Tampilkan password">Lihat</button>
+          </div>
+          <div class="hint">Minimal 8 karakter.</div></div>
+        <div class="form-row"><label for="no_wa">Nomor WhatsApp <span class="label-opsional">(opsional)</span></label>
+          <input id="no_wa" name="no_wa" value="<%= old.noWa || '' %>" inputmode="tel" maxlength="20" autocomplete="tel"></div>
+        <div class="form-row"><label for="jaringan">Kenal pelapak online lewat mana?</label>
+          <textarea id="jaringan" name="jaringan" rows="3" maxlength="300" required placeholder="Contoh: admin grup WA reseller hijab ±200 orang, punya toko sendiri"><%= old.jaringan || '' %></textarea></div>
+        <label class="setuju-baris">
+          <input type="checkbox" name="setuju" value="1" required>
+          <span>Saya sudah membaca dan menyetujui <a href="/materi/perjanjian-partner.pdf" target="_blank" rel="noopener">Perjanjian Partner TokoAI</a>.</span>
+        </label>
+        <button class="btn btn-primary" type="submit">Daftar jadi partner</button>
+        <p class="auth-switch">Sudah jadi partner? <a href="/partner/masuk">Masuk</a></p>
+      </form>
+    <% } %>
+  </main>
+<script src="/js/auth.js"></script>
+</body></html>

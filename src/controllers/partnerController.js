@@ -4,6 +4,7 @@ const paketService = require('../services/paketService');
 const urlAplikasi = require('../utils/urlAplikasi');
 const wa = require('../utils/whatsapp');
 const { teks } = require('../utils/validate');
+const emailService = require('../services/emailService');
 
 const namaBulan = (periode) => {
   const [y, m] = periode.split('-').map(Number);
@@ -46,6 +47,7 @@ exports.index = async (req, res) => {
     skema: paketService.cfg.partner,
     ringkas: {
       partner: rows.filter((p) => p.aktif).length,
+      pendaftar: rows.filter((p) => p.status === 'menunggu').length,
       toko: rows.reduce((a, p) => a + p.toko_total, 0),
       belumCair: rows.reduce((a, p) => a + p.belumCair, 0),
     },
@@ -77,6 +79,26 @@ exports.cairkan = async (req, res) => {
   const hasil = await partnerService.cairkan(p.id, periode, req.session.user.email);
   if (hasil) req.flash('ok', `Komisi ${p.nama} bulan ${namaBulan(periode)} (Rp${hasil.jumlah.toLocaleString('id-ID')}) ditandai sudah dibayar.`);
   else req.flash('error', 'Tidak bisa ditandai: bulannya belum selesai, sudah ditandai, atau tidak ada komisi.');
+  res.redirect('/admin/partner');
+};
+
+exports.putuskan = async (req, res) => {
+  const terima = req.body.keputusan === 'terima';
+  const p = await partnerService.putuskan(Number(req.params.id), terima);
+  if (!p) { req.flash('error', 'Pendaftar ini sudah diproses atau tidak ditemukan.'); return res.redirect('/admin/partner'); }
+  if (terima) {
+    req.flash('ok', `${p.nama} diterima sebagai partner dengan kode ${p.kode}. Sekarang dia sudah bisa login.`);
+    if (emailService.isEnabled() && p.email) {
+      const base = urlAplikasi(req) || '';
+      emailService.kirim({
+        ke: p.email,
+        judul: 'Pendaftaran Partner TokoAI disetujui',
+        teks: `Halo ${p.nama},\n\nPendaftaranmu sebagai Partner TokoAI sudah disetujui. Kode referralmu: ${p.kode}.\n\nMasuk ke dashboard partner: ${base}/partner/masuk\n\nDi dashboard ada link referral, materi promosi, dan rekap komisimu.\n\nTokoAI`,
+      }).catch((err) => console.error('[partner] gagal kirim email persetujuan:', err.message));
+    }
+  } else {
+    req.flash('ok', `Pendaftaran ${p.nama} ditolak.`);
+  }
   res.redirect('/admin/partner');
 };
 
@@ -145,6 +167,48 @@ exports.aktivasi = async (req, res) => {
   }
 };
 
+// Pendaftaran partner mandiri (publik).
+async function infoDaftar() {
+  const terisi = await partnerService.jumlahPerintis();
+  return { kuota: paketCfg.partner.kuotaPerintis, sisa: Math.max(0, paketCfg.partner.kuotaPerintis - terisi), skema: paketCfg.partner };
+}
+
+exports.showDaftar = async (req, res) => {
+  if (req.session.partner) return res.redirect('/partner');
+  res.render('partner/daftar', { title: 'Daftar partner', errors: [], old: {}, info: await infoDaftar(), selesai: false });
+};
+
+exports.daftar = async (req, res) => {
+  const errors = [];
+  const old = {
+    nama: teks(req.body.nama, { wajib: true, maks: 120, label: 'Nama lengkap' }, errors),
+    email: String(req.body.email || '').trim().toLowerCase().slice(0, 160),
+    noWa: String(req.body.no_wa || '').replace(/[^\d+]/g, '').slice(0, 20),
+    jaringan: teks(req.body.jaringan, { wajib: true, maks: 300, label: 'Jaringan pelapak' }, errors),
+  };
+  const password = String(req.body.password || '');
+  if (!EMAIL_RE.test(old.email)) errors.push('Format email tidak valid.');
+  if (password.length < bcryptMin) errors.push('Password minimal 8 karakter.');
+  if (req.body.setuju !== '1') errors.push('Centang persetujuan perjanjian partner dulu.');
+  const tampil = async (status, errs) => res.status(status).render('partner/daftar', { title: 'Daftar partner', errors: errs, old, info: await infoDaftar(), selesai: false });
+  if (errors.length) return tampil(422, errors);
+  try {
+    const p = await partnerService.daftarMandiri({ ...old, password });
+    if (emailService.isEnabled() && paketCfg.emailAdmin.length) {
+      const base = urlAplikasi(req) || '';
+      emailService.kirim({
+        ke: paketCfg.emailAdmin.join(','),
+        judul: `Pendaftar partner baru: ${p.nama}`,
+        teks: `${p.nama} (${p.email}) mendaftar sebagai partner.\nJaringan: ${old.jaringan}\n\nTinjau di ${base}/admin/partner`,
+      }).catch((err) => console.error('[partner] gagal kirim email ke admin:', err.message));
+    }
+    res.render('partner/daftar', { title: 'Daftar partner', errors: [], old: {}, info: await infoDaftar(), selesai: true });
+  } catch (err) {
+    if (err.status === 409) return tampil(409, [err.message]);
+    throw err;
+  }
+};
+
 exports.showMasuk = (req, res) => {
   if (req.session.partner) return res.redirect('/partner');
   res.render('partner/masuk', { title: 'Masuk partner', error: null, email: '', waAdmin: waAdmin('Halo admin TokoAI, saya partner dan lupa password dashboard partner.') });
@@ -154,6 +218,13 @@ exports.masuk = async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   const p = email && password ? await partnerService.login(email, password) : null;
+  if (p && p.status !== 'aktif') {
+    return res.status(403).render('partner/masuk', {
+      title: 'Masuk partner', email,
+      error: p.status === 'menunggu' ? 'Pendaftaranmu masih menunggu persetujuan admin. Kami kabari lewat email setelah disetujui.' : 'Pendaftaran partnermu belum disetujui.',
+      waAdmin: waAdmin('Halo admin TokoAI, saya sudah daftar partner dan ingin menanyakan statusnya.'),
+    });
+  }
   if (!p) {
     return res.status(401).render('partner/masuk', {
       title: 'Masuk partner', error: 'Email atau password salah.', email,

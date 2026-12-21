@@ -64,6 +64,12 @@ module.exports = function (pool) {
       res.status(429).render('partner/masuk', { title: 'Masuk partner', email: '', waAdmin: null, error: 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.' });
     },
   });
+  var partnerDaftarLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false,
+    handler: function (req, res) { res.status(429).send('Terlalu banyak pendaftaran dari jaringan ini. Coba lagi dalam 1 jam.'); },
+  });
+  router.get('/partner/daftar', h(partnerCtl.showDaftar));
+  router.post('/partner/daftar', partnerDaftarLimiter, h(partnerCtl.daftar));
   router.get('/partner/masuk', partnerCtl.showMasuk);
   router.post('/partner/masuk', partnerLoginLimiter, h(partnerCtl.masuk));
   router.post('/partner/keluar', partnerCtl.keluar);

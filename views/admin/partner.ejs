@@ -1,6 +1,6 @@
 <%- include('../partials/head') %>
 <div class="content-header">
-  <div><h2>Partner &amp; Komisi</h2><p><%= ringkas.partner %> partner aktif, <%= ringkas.toko %> toko lewat referral</p></div>
+  <div><h2>Partner &amp; Komisi</h2><p><%= ringkas.partner %> partner aktif, <%= ringkas.toko %> toko lewat referral<%= ringkas.pendaftar ? ', ' + ringkas.pendaftar + ' pendaftar baru' : '' %></p></div>
 </div>
 <div class="content-scroll">
   <div class="home-stats" style="grid-template-columns:repeat(3,1fr)">
@@ -13,7 +13,7 @@
     <div class="panel-title">Tambah partner</div>
     <p class="hint">Skema untuk partner baru: bonus <%= fmt.rupiah(skema.bonusAwal) %> saat toko pertama kali bayar, lalu komisi <%= skema.persenKomisi %>% dari setiap pembayaran.
       <% if (skema.anggaranBonus > 0) { %>Total bonus awal dibatasi <%= fmt.rupiah(skema.anggaranBonus) %>.<% } %>
-      Kode referral dibuat acak otomatis. Skema tersimpan per partner, jadi mengubah angka ini nanti tidak mengubah hak partner lama.</p>
+      Kode referral dibuat acak otomatis. Calon partner juga bisa daftar sendiri di <b>/partner/daftar</b>, lalu kamu terima di sini. Skema tersimpan per partner, jadi mengubah angka ini nanti tidak mengubah hak partner lama.</p>
     <form class="partner-form" method="post" action="/admin/partner">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="form-row"><label for="p-nama">Nama</label><input id="p-nama" name="nama" required maxlength="120" placeholder="Rina Marlina"></div>
@@ -41,6 +41,23 @@
         </div>
       </div>
 
+      <% if (p.status === 'menunggu') { %>
+        <div class="partner-pendaftar">
+          <b>Pendaftar baru, menunggu persetujuan</b>
+          <p><%= p.email %><%= p.no_wa ? ', WA ' + p.no_wa : '' %>, daftar <%= fmt.tanggal(p.created_at) %>, setuju perjanjian <%= p.setuju_at ? fmt.tanggal(p.setuju_at) : '-' %>.<br>
+            Jaringan: <%= p.jaringan || '-' %></p>
+          <div class="partner-aksi">
+            <form method="post" action="/admin/partner/<%= p.id %>/putuskan" data-konfirmasi="Terima <%= p.nama %> sebagai partner? Kode <%= p.kode %> langsung aktif dan dia bisa login.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="keputusan" value="terima">
+              <button class="btn btn-sm btn-primary" type="submit">Terima</button>
+            </form>
+            <form method="post" action="/admin/partner/<%= p.id %>/putuskan" data-konfirmasi="Tolak pendaftaran <%= p.nama %>?">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="keputusan" value="tolak">
+              <button class="btn btn-sm" type="submit">Tolak</button>
+            </form>
+          </div>
+        </div>
+      <% } else { %>
       <div class="link-reset-baris">
         <input type="text" readonly value="<%= p.link.referral %>" id="ref-<%= p.id %>" aria-label="Link referral <%= p.nama %>">
         <button class="btn btn-sm" type="button" data-salin-dari="ref-<%= p.id %>">Salin link referral</button>
@@ -99,6 +116,7 @@
           <button class="link-btn" type="submit"><%= p.aktif ? 'Nonaktifkan partner' : 'Aktifkan lagi' %></button>
         </form>
       </div>
+      <% } %>
     </section>
   <% }) %>
 
