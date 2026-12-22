@@ -87,15 +87,10 @@ exports.putuskan = async (req, res) => {
   const p = await partnerService.putuskan(Number(req.params.id), terima);
   if (!p) { req.flash('error', 'Pendaftar ini sudah diproses atau tidak ditemukan.'); return res.redirect('/admin/partner'); }
   if (terima) {
-    req.flash('ok', `${p.nama} diterima sebagai partner dengan kode ${p.kode}. Sekarang dia sudah bisa login.`);
-    if (emailService.isEnabled() && p.email) {
-      const base = urlAplikasi(req) || '';
-      emailService.kirim({
-        ke: p.email,
-        judul: 'Pendaftaran Partner TokoAI disetujui',
-        teks: `Halo ${p.nama},\n\nPendaftaranmu sebagai Partner TokoAI sudah disetujui. Kode referralmu: ${p.kode}.\n\nMasuk ke dashboard partner: ${base}/partner/masuk\n\nDi dashboard ada link referral, materi promosi, dan rekap komisimu.\n\nTokoAI`,
-      }).catch((err) => console.error('[partner] gagal kirim email persetujuan:', err.message));
-    }
+    const terkirim = await kirimEmailDisetujui(req, p);
+    req.flash('ok', `${p.nama} diterima sebagai partner dengan kode ${p.kode}. ` + (terkirim
+      ? `Email pemberitahuan sudah dikirim ke ${p.email}.`
+      : `Email pemberitahuan GAGAL terkirim, kabari ${p.nama} manual bahwa akunnya sudah aktif.`));
   } else {
     req.flash('ok', `Pendaftaran ${p.nama} ditolak.`);
   }
@@ -186,10 +181,48 @@ async function kirimVerifikasiPartner(req, p) {
   }
 }
 
-function kabariAdmin(req, p, jaringan) {
+// Email ke partner saat pendaftarannya disetujui. Ditunggu (await) supaya tidak terpotong
+// di serverless (Vercel) yang membekukan fungsi setelah respons dikirim.
+async function kirimEmailDisetujui(req, p) {
+  if (!emailService.isEnabled() || !p.email) return false;
+  const base = urlAplikasi(req) || '';
+  const s = paketCfg.partner;
+  try {
+    await emailService.kirim({
+      ke: p.email,
+      judul: 'Akun Partner TokoAI kamu sudah aktif',
+      teks: [
+        `Halo ${p.nama},`,
+        '',
+        'Selamat, pendaftaranmu sebagai Partner Perintis TokoAI sudah disetujui dan akunmu sudah aktif.',
+        '',
+        `Kode referral : ${p.kode}`,
+        `Link referral : ${base}/r/${p.kode}`,
+        '',
+        `Masuk ke dashboard partner: ${base}/partner/masuk`,
+        '(pakai email dan password yang kamu buat waktu mendaftar)',
+        '',
+        'Di dashboard ada link referral, materi promosi siap pakai, rekap toko, dan komisimu.',
+        '',
+        'Ringkasan skema:',
+        `- Bonus Rp${s.bonusAwal.toLocaleString('id-ID')} untuk tiap toko yang membayar pertama kali`,
+        `- Komisi ${s.persenKomisi}% dari setiap pembayaran toko, selama toko itu masih berlangganan`,
+        '',
+        'Selamat berjualan!',
+        'TokoAI',
+      ].join('\n'),
+    });
+    return true;
+  } catch (err) {
+    console.error('[partner] gagal kirim email persetujuan:', err.message);
+    return false;
+  }
+}
+
+async function kabariAdmin(req, p, jaringan) {
   if (!emailService.isEnabled() || !paketCfg.emailAdmin.length) return;
   const base = urlAplikasi(req) || '';
-  emailService.kirim({
+  await emailService.kirim({
     ke: paketCfg.emailAdmin.join(','),
     judul: `Pendaftar partner baru: ${p.nama}`,
     teks: `${p.nama} (${p.email}) mendaftar sebagai partner.\nJaringan: ${jaringan || '-'}\n\nTinjau di ${base}/admin/partner`,
@@ -227,7 +260,7 @@ exports.daftar = async (req, res) => {
       const terkirim = await kirimVerifikasiPartner(req, p);
       return res.render('partner/daftar', { title: 'Daftar partner', errors: [], old: { email: p.email }, info: await infoDaftar(), selesai: 'verifikasi', terkirim });
     }
-    kabariAdmin(req, p, old.jaringan);
+    await kabariAdmin(req, p, old.jaringan);
     res.render('partner/daftar', { title: 'Daftar partner', errors: [], old: {}, info: await infoDaftar(), selesai: true });
   } catch (err) {
     if (err.status === 409) return tampil(409, [err.message]);
@@ -237,7 +270,7 @@ exports.daftar = async (req, res) => {
 
 exports.verifikasi = async (req, res) => {
   const p = await partnerService.verifikasiEmail(req.params.token);
-  if (p) kabariAdmin(req, p, p.jaringan);
+  if (p) await kabariAdmin(req, p, p.jaringan);
   res.status(p ? 200 : 410).render('partner/verifikasi', { title: 'Verifikasi email partner', berhasil: Boolean(p), aktif: Boolean(p && p.status === 'aktif') });
 };
 

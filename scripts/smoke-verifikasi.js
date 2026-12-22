@@ -104,6 +104,25 @@ async function tungguEmail(ke, pola) {
     assert.equal(masuk2.status, 403); assert.match(masuk2.text, /menunggu persetujuan/);
   });
 
+  await uji('admin menerima partner → partner dapat email akun aktif lalu bisa login', async () => {
+    const ka = klien();
+    const t = await ka.token('/login');
+    const l = await ka.req('/login', { method: 'POST', form: { _csrf: t, email: 'demo@tokoai.id', password: PASSWORD } });
+    assert.equal(l.status, 302, 'admin login');
+    const { rows } = await pool.query('SELECT id, kode FROM partner WHERE email = $1', [emailP]);
+    const ta = await ka.token('/admin/partner');
+    const r = await ka.req(`/admin/partner/${rows[0].id}/putuskan`, { method: 'POST', form: { _csrf: ta, keputusan: 'terima' } });
+    assert.equal(r.status, 302);
+    const flash = await ka.req('/admin/partner');
+    assert.match(flash.text, /Email pemberitahuan sudah dikirim/);
+    const m = await tungguEmail(emailP, /sudah aktif/);
+    assert.match(m.text, new RegExp('Kode referral : ' + rows[0].kode));
+    assert.match(m.text, /\/partner\/masuk/);
+    const t3 = await kp.token('/partner/masuk');
+    const masuk = await kp.req('/partner/masuk', { method: 'POST', form: { _csrf: t3, email: emailP, password: 'rahasia123' } });
+    assert.equal(masuk.status, 302, 'partner bisa login setelah disetujui');
+  });
+
   await pool.query('DELETE FROM users WHERE email = $1', [emailT]);
   await pool.query('DELETE FROM partner WHERE email = $1', [emailP]);
   for (const [s, n] of hasil) console.log(s, n);
